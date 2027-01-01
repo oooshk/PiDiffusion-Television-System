@@ -24,6 +24,12 @@ jobs:
     name: ${{ matrix.how }} on ${{ matrix.os }}
     timeout-minutes: 60
     steps:
+      # The station closes at night, and a closed station shows none of its programmes:
+      # the same check failed three times out of four at 23:40.
+      - name: Make it early afternoon here
+        run: |
+          n=$(( (13 - 10#$(date -u +%H) + 35) % 24 - 11 ))
+          sudo timedatectl set-timezone "Etc/GMT$([ $n -gt 0 ] && echo "-$n" || echo "+${n#-}")"; date
       - name: Install, as the README says
         run: |
           mkdir -p ~/films && cd ~
