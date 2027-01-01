@@ -1,0 +1,29 @@
+# The station on the player (mpv) that each system comes with. Debian 12 and 13 are what
+# Raspberry Pi OS is made from.
+name: Players
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['direct_playout.py', 'player_fits.py', 'subtitle_style.py', '.github/workflows/players.yml', '.github/players.py']
+
+permissions:
+  contents: read
+
+jobs:
+  player:
+    if: github.repository == 'oooshk/PiDiffusion-Television-System'
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ['debian:bookworm', 'debian:trixie', 'ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:rolling']
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.system }}
+    name: ${{ matrix.system }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends mpv ffmpeg python3-venv fonts-dejavu-core > /dev/null
+      - run: python3 -m venv /v && /v/bin/pip install -q Flask python-dotenv Pillow pydub requests Markdown numpy soundfile yt-dlp && /v/bin/python .github/players.py; r=$?; tail -n 60 /tmp/tvstation-mpv.log; exit $r
+        shell: bash

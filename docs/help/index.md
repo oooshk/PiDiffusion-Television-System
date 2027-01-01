@@ -1,6 +1,6 @@
 # Station handbook
 
-![PiDiffusion: 5 Channel TV](../../static/branding/pidiffusion.png)
+![PiDiffusion: Your station. Your schedule.](../../static/branding/pidiffusion.png)
 
 How the station works, what every page and setting does, and what to do when
 something goes wrong. New here? The **[quick start](00-quick-start.md)** is one

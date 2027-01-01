@@ -43,6 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import codec_cache
 import duration_cache
 import inserted_breaks
+import player_fits
 import sound_output
 import video_output
 from playout.asset_pipeline import COLOR_ARGS
@@ -198,6 +199,7 @@ class MpvIPC:
     idle mpv and sends it commands; no per-clip process churn."""
 
     def __init__(self, socket_path: str = _SOCKET):
+        self._refused: List[str] = []       # settings this player does not know: see _launch
         self.socket_path = socket_path
         self.proc: Optional[subprocess.Popen] = None
         self._sock: Optional[socket.socket] = None
@@ -518,14 +520,35 @@ class MpvIPC:
             os.unlink(self.socket_path)
         except OSError:
             pass
-        logger.info("Launching mpv: %s", " ".join(self._mpv_args()))
-        logf = open("/tmp/tvstation-mpv.log", "ab", buffering=0)
+        # An older player stops dead at a setting it has never heard of: Ubuntu 24.04's and
+        # Debian 12's had no picture at all for want of --sub-border-style. What it refuses
+        # is put its own way, or left out, and it is started again.
+        while not self._launch():
+            pass
+
+    def _launch(self) -> bool:
+        """Start the player and connect to it. False = it refused a setting, which will be
+        put differently next time."""
+        args = player_fits.fitted(self._mpv_args(), self._refused)
+        logger.info("Launching mpv: %s", " ".join(args))
+        log = Path("/tmp/tvstation-mpv.log")
+        logf = open(log, "ab", buffering=0)
         logf.write(b"\n=== mpv launch " + datetime.now().isoformat().encode() + b" ===\n")
-        self.proc = subprocess.Popen(self._mpv_args(),
-                                     stdout=logf, stderr=logf,
+        said_from = logf.tell()
+        self.proc = subprocess.Popen(args, stdout=logf, stderr=logf,
                                      stdin=subprocess.DEVNULL)
         # wait for the IPC socket to appear + connect
         for _ in range(100):
+            if self.proc.poll() is not None:
+                with open(log, "rb") as f:
+                    f.seek(said_from)
+                    said = f.read().decode("utf-8", "replace")
+                no = player_fits.refused(said, args, self._refused)
+                if not no:
+                    raise RuntimeError("mpv stopped as it started: " + (said.strip()[-400:] or "it did not say why"))
+                logger.warning("This version of mpv does not take %s; going on without", no)
+                self._refused.append(no)
+                return False
             if os.path.exists(self.socket_path):
                 try:
                     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -541,7 +564,7 @@ class MpvIPC:
                     s.settimeout(5.0)
                     self._sock = s
                     logger.info("Connected to mpv IPC")
-                    return
+                    return True
                 except OSError:
                     pass
             time.sleep(0.1)
@@ -551,6 +574,8 @@ class MpvIPC:
         """Send a command, return its reply dict (skipping async events)."""
         if not self._sock:
             return None
+        if self._refused and args[0] == "set_property":
+            args = (args[0], player_fits.name_for(args[1], self._refused), *args[2:])
         with self._lock:
             self._rid += 1
             rid = self._rid

@@ -41,4 +41,4 @@ jobs:
           test "$(systemctl is-enabled tvstation)" = enabled
       - name: The station's own log
         if: always()
-        run: tail -n 60 ~/retro-tv-station/logs/tvstation.log; grep -c Traceback ~/retro-tv-station/logs/tvstation.log || true; cat ~/retro-tv-station/logs/install.log /tmp/tvstation-mpv.log || true
+        run: grep -B6 -A22 Traceback ~/retro-tv-station/logs/tvstation.log | tail -n 90; tail -n 40 ~/retro-tv-station/logs/tvstation.log; grep -c Traceback ~/retro-tv-station/logs/tvstation.log || true; cat ~/retro-tv-station/logs/install.log /tmp/tvstation-mpv.log || true
