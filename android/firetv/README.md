@@ -14,7 +14,7 @@ garbles the picture when two people watch, and its video has no timestamps.
 
 ## Getting it
 
-**[Download PiDiffusion-FireTV.apk](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.2/PiDiffusion-FireTV.apk)**, from the release page.
+**[Download PiDiffusion-FireTV.apk](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.3/PiDiffusion-FireTV.apk)**, from the release page.
 
 ## Building
 

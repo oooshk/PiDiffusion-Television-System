@@ -2,7 +2,7 @@
 
 # PiDiffusion Television System
 
-**Beta** · version 0.9.0-beta.2, January 2027
+**Beta** · version 0.9.0-beta.3, January 2027
 
 **Set up your own retro TV station at home.** PiDiffusion turns a Raspberry Pi and your own video
 files into working television channels, with a schedule, advert breaks and continuity, like British
@@ -135,8 +135,8 @@ until you add some.
 
 <img src="static/help/tuning.jpg" alt="A tuning bar over snow, on its way to another station" width="640">
 
-**Apps**, if you want them: a [remote for Android phones](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.2/PiDiffusion-Remote.apk), and a
-[Fire TV app](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.2/PiDiffusion-FireTV.apk) for a Slingbox or other feed on the Remote viewer page. [About the apps](docs/help/12-watching-elsewhere.md#the-android-remote)
+**Apps**, if you want them: a [remote for Android phones](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.3/PiDiffusion-Remote.apk), and a
+[Fire TV app](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.3/PiDiffusion-FireTV.apk) for a Slingbox or other feed on the Remote viewer page. [About the apps](docs/help/12-watching-elsewhere.md#the-android-remote)
 
 **Building a television?** Put real buttons on the front of it. [How to wire them](docs/help/11-viewers-remotes.md#push-buttons-wired-to-the-pi)
 

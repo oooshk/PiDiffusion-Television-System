@@ -43,7 +43,7 @@ The only things the app does natively:
 
 ## Getting it
 
-**[Download PiDiffusion-Remote.apk](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.2/PiDiffusion-Remote.apk)**, from the release page. Then see
+**[Download PiDiffusion-Remote.apk](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.3/PiDiffusion-Remote.apk)**, from the release page. Then see
 [Installing it](#installing-it).
 
 ## Building it

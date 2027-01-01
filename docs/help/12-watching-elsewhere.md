@@ -57,14 +57,14 @@ Lower the picture**.
 ## The Android remote
 
 The phone remote as an app, with the phone's volume buttons working the station and a
-**Find station** button. On the phone, [download the app](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.2/PiDiffusion-Remote.apk) and open it. Android asks
+**Find station** button. On the phone, [download the app](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.3/PiDiffusion-Remote.apk) and open it. Android asks
 once whether it may install apps from there. More in
 [android/README.md](../../android/README.md).
 
 ## The Fire TV viewer
 
 Shows the Remote viewer's picture full screen on a Fire TV device that runs Fire OS.
-[Download the app](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.2/PiDiffusion-FireTV.apk). It is put on from a computer. More in
+[Download the app](https://github.com/oooshk/PiDiffusion-Television-System/releases/download/v0.9.0-beta.3/PiDiffusion-FireTV.apk). It is put on from a computer. More in
 [android/firetv/README.md](../../android/firetv/README.md).
 
 If the panel has a password, both apps are paired once from **Station › Remotes**.

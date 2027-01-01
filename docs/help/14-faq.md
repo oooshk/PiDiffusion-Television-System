@@ -41,7 +41,8 @@ can do it too. If it happens with everything, the machine has
 [too much to do](17-what-it-can-manage.md#signs-that-it-has-too-much-to-do).
 
 **Films judder when the camera moves.**
-On a 50 Hz television, turn on **Show films at 25 frames a second**.
+On a 50 Hz television, turn on **Run films 4% fast, as
+British television did** (Station › Output › HDMI display).
 
 **The top is cut off on a Slingbox.**
 **Station › Output › HDMI display › Lower the picture**. 2% is usually enough.

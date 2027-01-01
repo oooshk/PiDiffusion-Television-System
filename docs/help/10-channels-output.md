@@ -167,7 +167,7 @@ It moves in a second or two, and the programme carries on. If in doubt choose
 | **A/V sync delay** | If sound and picture are out of step (under Advanced) |
 | **Extra mpv flags** | For the player, with common ones explained (under Advanced) |
 | **Evens out volume across clips** | So a loud advert startles nobody |
-| **Show films at 25 frames a second** | Smoother on a 50 Hz television. Films run 4% faster |
+| **Run films 4% fast, as British television did** | Off: films play at their own speed. On: smoother on a 50 Hz television, but faster and a little higher in pitch. Build the week again after changing it, as films take a different time |
 
 **Apply display settings** restarts the player: about two seconds.
 
