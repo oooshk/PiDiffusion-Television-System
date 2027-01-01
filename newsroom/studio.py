@@ -615,28 +615,30 @@ _TO_DRAW = 12 * 60                          # kept for drawing it once everythin
 _LATEST_REPORT = 15 * 60                    # a headline's report is not begun later than this before the half hour: it takes a Pi three minutes
 
 
-def choose(room: float, lead: List[Dict[str, Any]], read_out: List[Dict[str, Any]], secs: Dict[str, float], shown: Dict[str, int], amounts: Optional[Dict[str, int]] = None) -> List[Dict[str, Any]]:
+def choose(room: float, lead: List[Dict[str, Any]], read_out: List[Dict[str, Any]], secs: Dict[str, float], shown: Dict[str, int], amounts: Optional[Dict[str, int]] = None,
+           old: Callable[[Dict[str, Any]], bool] = lambda s: False) -> List[Dict[str, Any]]:
     """The stories there are `room` seconds for, in their order: every headline's first, then two
     lighter ones to finish with, then one from each section in turn. What has been told least
-    comes first, so new ones go in, and the others take turns until they are too old. A second
+    comes first, so new ones go in, and the others take turns. Those that are `old` come after
+    all the rest, whatever their section: only if there is room that nothing newer fills. A second
     one on a subject waits until there is nothing else. `amounts` is how much of each section
     the owner asked for: of some there is no more than a report or two, however much room."""
-    fresh = sorted(read_out, key=lambda s: shown.get(s["id"], 0))
+    fresh = sorted(read_out, key=lambda s: (old(s), shown.get(s["id"], 0)))
     light = [s for s in fresh if s["section"] == desk.FINALLY][:2]
     by: Dict[str, List[Dict[str, Any]]] = {}
     for s in fresh:
         if s["section"] != desk.FINALLY and s not in lead:
             by.setdefault(s["section"], []).append(s)
     share = {k: desk.SHARE[(amounts or {}).get(k, desk.NORMAL)] for k in {s["section"] for s in read_out}}
-    turns = sorted((((i + 1) / share[k][0], n, s) for n, (k, row) in enumerate(by.items()) for i, s in enumerate(row)), key=lambda x: x[:2])
-    rest = [s for _, _, s in turns]
+    turns = sorted(((old(s), (i + 1) / share[k][0], n, s) for n, (k, row) in enumerate(by.items()) for i, s in enumerate(row)), key=lambda x: x[:3])
+    rest = [x[3] for x in turns]
     took, cards = set(), set()
     count: Dict[str, int] = {}
     first: List[Dict[str, Any]] = []
     for s in (*lead, *light, *rest):
         if s in lead or not any(desk.together(s["title"], x["title"]) for x in first):
             first.append(s)
-    for s in (*first, *(s for s in (*light, *rest) if s not in first)):
+    for s in sorted((*first, *(s for s in (*light, *rest) if s not in first)), key=lambda s: old(s) and s not in lead):
         cost = secs[s["id"]] + (0 if s["section"] in cards else CARD)
         if s["id"] not in took and cost <= room and count.get(s["section"], 0) < share[s["section"]][1]:
             took.add(s["id"])
@@ -692,7 +694,7 @@ def edition(number: int, when: datetime, need: float, n_breaks: int, then: Optio
     forecast = weather_spec(number, cfg, who, when)
     closing = [_card(number, "WEATHER"), _piece(number, forecast, "Weather", True)] if forecast else []
     room = need - COUNT[0] - sum(p["secs"] for p in opening + closing)
-    chosen = choose(room, lead, read_out, {s["id"]: made(number, s)["secs"] for s in read_out}, desk.shown(number), {x["id"]: x["amount"] for x in cfg["sections"]})
+    chosen = choose(room, lead, read_out, {s["id"]: made(number, s)["secs"] for s in read_out}, desk.shown(number), {x["id"]: x["amount"] for x in cfg["sections"]}, lambda s: desk.is_old(s, cfg))
     sections = []
     for i, sec in enumerate(sorted((x for x in cfg["sections"] if x["on"]), key=lambda x: x["id"] == desk.FINALLY)):
         films = [{"spec": {"kind": "story"}, "path": str(m["path"]), "secs": m["secs"], "title": s["script"]["head"], "strip": True, "said": m["said"]}
@@ -702,6 +704,7 @@ def edition(number: int, when: datetime, need: float, n_breaks: int, then: Optio
     # In brief: the stories nobody has read yet, then what there was no room for, and after them the rest.
     told = {s["id"] for s in read_out}
     silent = [s for s in stories + desk.others(number, stories, cfg) if s["id"] not in told] + [s for s in read_out if s not in chosen]
+    silent.sort(key=lambda s: desk.is_old(s, cfg))
     silent, at = silent or read_out, 0
 
     def record() -> bool:
@@ -849,7 +852,8 @@ def _join(number: int, when: datetime, pieces: List[Dict[str, Any]], breaks: Lis
             if round(end, 2) in cuts:                       # down before the adverts are on
                 strips[-1][1] = round(end - 0.7, 2)
         rows.append({"at": round(t, 1), "secs": round(p["secs"], 1), "kind": p["spec"]["kind"], "title": p["title"]})
-        words += [(t + a, t + b, x) for a, b, x in p["said"]]
+        # The headlines are written across the screen as they are read, just where subtitles go.
+        words += [(t + a, t + b, x) for a, b, x in (p["said"][:1] if p["spec"]["kind"] == "heads" else p["said"])]
         t = end
     ed = {"file": str(out.resolve()), "at": stem(when), "made": time.time(), "secs": round(t, 2), "breaks": breaks, "strips": strips, "rows": rows, "opening": opening,
           "pieces": [{"path": str(p["path"]), "secs": p["secs"], "title": p["title"], "strip": p["strip"], "said": p["said"], "spec": {"kind": p["spec"]["kind"]}} for p in pieces]}

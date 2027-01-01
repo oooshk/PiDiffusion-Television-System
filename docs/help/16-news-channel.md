@@ -77,9 +77,16 @@ It is quicker if you turn over to it.
 5. A countdown to the next headlines, or to a special report.
 
 Reports are made all the time and kept. New ones go in at the next half hour, the ones told
-least come first, and each drops off when it is a day old, or sooner if its story moves on.
+least come first, and each drops off when it is a day old, or sooner if its story moves on or
+its feed has dropped it. One more than twelve hours old is only used when there is nothing newer
+to fill the time, and is not a headline if there is anything else. (On a sports channel it is a
+day, and they drop off after two and a half.) The lighter stories are the exception: they keep
+for a week.
 So a half hour needs about twenty-five reports before nothing in it is repeated: a new
 channel has those after an hour or two.
+
+The news has subtitles, for what is read out: switch them on with **888** or the subtitles
+button, as for a film. They stand just above the strip along the bottom.
 
 The adverts go between two stories, never in the middle of one. A strip along the
 bottom has the latest stories and the right time. The channel's star marks the start of

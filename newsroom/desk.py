@@ -25,16 +25,26 @@ logger = logging.getLogger(__name__)
 
 CONFIG = "news_config.json"
 HOME = Path("cache/news")
-_RESTS = 24 * 3600                  # how old a story may be when it is on for the last time, if its feed no longer has it
+# How old a story may be, in the news and in the sport: most sports are not played every day.
+_NEW = {looks.NEWS: 12 * 3600, looks.SPORT: 24 * 3600}      # older, it is only on if the half hour can't be filled without
+_RESTS = {looks.NEWS: 12 * 3600, looks.SPORT: 24 * 3600}    # when it is on for the last time, if its feed no longer has it
+_OLDEST = {looks.NEWS: 24 * 3600, looks.SPORT: 60 * 3600}   # older than this it is dropped
 _LIGHT = 7 * 86400                  # the lighter ones keep: there are only a few a day, and none at a weekend
-_OLDEST = 36 * 3600                 # a story not in its feed's newest, or older than this, is dropped
-_OLDEST_SPORT = 60 * 3600           # most sports are not played every day
 _lock = threading.RLock()
 
 
 def _feed(name: str) -> Dict[str, str]:
     import teletext_sections
     return dict(teletext_sections._FEED[name])
+
+
+def is_old(story: Dict[str, Any], cfg: Dict[str, Any]) -> bool:
+    """Is it yesterday's news, and not today's? The owner's own are not, and the lighter ones
+    have a week. A feed may list a story for two days: 14 of the 29 reports at midnight were
+    from the morning or the day before, one told 19 times (1 January 2027)."""
+    if str(story.get("id", "")).startswith("own-") or not story.get("at"):
+        return False
+    return time.time() - story["at"] > (_LIGHT if story.get("section") == FINALLY else _NEW[looks.of(cfg)])
 
 
 FINALLY = "finally"                         # the section of lighter stories: two of them end each half hour, and none is a headline
@@ -378,7 +388,7 @@ def _gathered(number: int, cfg: Dict[str, Any], on_: List[Dict[str, Any]], answe
     old = stories(number)
     before = {s["id"]: s for s in old["items"]}
     out: List[Dict[str, Any]] = []
-    answered, oldest = False, _OLDEST_SPORT if looks.of(cfg) == looks.SPORT else _OLDEST
+    answered, oldest, rests = False, _OLDEST[looks.of(cfg)], _RESTS[looks.of(cfg)]
     for sec in on_:
         skip = [w.lower() for w in (*cfg["skip"], *sec["skip"])]
         got, answers = [a or [] for a in answers[:len(sec["feeds"])]], answers[len(sec["feeds"]):]
@@ -403,13 +413,13 @@ def _gathered(number: int, cfg: Dict[str, Any], on_: List[Dict[str, Any]], answe
                     story.update({k: was[k] for k in ("script", "film") if was.get(k)})
                 fresh.append(story)
         if not any(got):
-            fresh = [s for s in old["items"] if s["section"] == sec["id"] and now - s.get("at", 0) < 2 * _OLDEST and not s["id"].startswith("own-")]
+            fresh = [s for s in old["items"] if s["section"] == sec["id"] and now - s.get("at", 0) < 3 * oldest and not s["id"].startswith("own-")]
         # Some over, for when one is hidden; but the top stories are of everything, and what they
         # have no room for is left for its own section: the tennis had none (1 January 2027).
         fresh = fresh[:sec["stories"] * (1 if sec["id"] == "top" else 2) + (0 if sec["id"] == "top" else 4)]
-        # One that has been read and filmed stays a day after its feed has dropped it, unless the story has moved on.
+        # One that has been read and filmed stays for a while after its feed has dropped it, unless the story has moved on.
         ids = {s["id"] for s in out + fresh}
-        fresh += [{**s, "past": True} for s in old["items"] if s["section"] == sec["id"] and s["id"] not in ids and s.get("film") and not _to_watch(s) and not _live(s) and now - s.get("at", 0) < _RESTS
+        fresh += [{**s, "past": True} for s in old["items"] if s["section"] == sec["id"] and s["id"] not in ids and s.get("film") and not _to_watch(s) and not _live(s) and now - s.get("at", 0) < rests
                   and not any(w in f"{s['title']} {s['text']}".lower() for w in skip) and not any(alike(s["title"], x["title"], s["text"], x["text"]) for x in out + fresh)]
         out += fresh
     have = {"at": now if answered else old["at"], "tried": now, "items": out}
@@ -429,7 +439,7 @@ def keep(number: int, story: Dict[str, Any]) -> None:
 
 def running_order(number: int, cfg: Optional[Dict[str, Any]] = None, today: str = "") -> List[Dict[str, Any]]:
     """The stories to run, section by section: what the owner put at the top, their own,
-    then the feed's order; without the hidden ones."""
+    then the feed's order, today's before yesterday's; without the hidden ones."""
     cfg = cfg or load(number)
     today = today or time.strftime("%Y-%m-%d")
     own = [{**o, "source": "", "link": ""} for o in cfg["own"] if not o.get("until") or o["until"] >= today]
@@ -439,7 +449,7 @@ def running_order(number: int, cfg: Optional[Dict[str, Any]] = None, today: str 
     for sec in cfg["sections"]:
         if sec["on"]:
             mine = [s for s in own + have if s.get("section") == sec["id"]]
-            mine.sort(key=lambda s: top.get(s["id"], 999))          # the sort keeps the order of the rest
+            mine.sort(key=lambda s: (top.get(s["id"], 999), is_old(s, cfg)))    # the sort keeps the order of the rest
             out += [{**s, "section_title": sec["title"]} for s in mine[:max(_running(sec), sum(s["id"] in top for s in mine))]]
     return out
 
@@ -447,8 +457,9 @@ def running_order(number: int, cfg: Optional[Dict[str, Any]] = None, today: str 
 def pool(number: int, order: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The stories with a film that are not in `order` any more: pushed down by newer ones, or out of their feed."""
     have, titles = {s["id"] for s in order}, {s["id"]: s["title"] for s in cfg["sections"] if s["on"]}
+    rests, oldest, now = _RESTS[looks.of(cfg)], _OLDEST[looks.of(cfg)], time.time()
     return [{**s, "section_title": titles[s["section"]]} for s in stories(number)["items"]
-            if s.get("film") and s.get("script") and s["id"] not in have and s["id"] not in cfg["hidden"] and s["section"] in titles and time.time() - s.get("at", 0) < _RESTS]
+            if s.get("film") and s.get("script") and s["id"] not in have and s["id"] not in cfg["hidden"] and s["section"] in titles and now - s.get("at", 0) < (rests if s.get("past") else oldest)]
 
 
 def shown(number: int, more: Any = None) -> Dict[str, int]:
@@ -478,14 +489,15 @@ def leads(order: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Dict[str, An
     section in turn, the first section twice as often, and no two on one subject."""
     top = [s for s in order if s["id"] in cfg["top"]]
     few = {s["id"] for s in cfg.get("sections", ()) if s["amount"] < 2}         # hardly wanted, so never a headline of its own accord
-    by = {}
-    for s in order:
-        if s["section"] != FINALLY and s["section"] not in few:
-            by.setdefault(s["section"], []).append(s)
-    turns = list(by.values())
-    turns = (turns[:1] + turns[1:2] + turns[:1] + turns[2:]) if turns else []
+    def turns(old: bool) -> List[List[Dict[str, Any]]]:
+        by: Dict[str, List[Dict[str, Any]]] = {}
+        for s in order:
+            if s["section"] != FINALLY and s["section"] not in few and (old or not is_old(s, cfg)):
+                by.setdefault(s["section"], []).append(s)
+        rows = list(by.values())
+        return (rows[:1] + rows[1:2] + rows[:1] + rows[2:]) * 3
     out = list(top)
-    for turn in turns * 3:
+    for turn in turns(False) + turns(True):                 # an old one only if there is nothing else
         nxt = next((s for s in turn if s not in out and not any(len(_gist(s["title"]) & _gist(o["title"])) >= 3 for o in out)), None)
         if nxt and len(out) < cfg["headlines"]:
             out.append(nxt)

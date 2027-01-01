@@ -691,12 +691,15 @@ class MpvIPC:
             # in cache/ — on NFS, in a folder of tens of thousands of files.
             # Searching that for a sidecar took 15-28s per clip on air
             # (2026-12-02), stalling every junction that loaded one. They
-            # never have subtitles, so don't look. A promo reel is the one that
-            # does: promo_reels writes its words beside it under the same name.
+            # never have subtitles, so don't look. A promo reel and the news are
+            # the ones that do: their words are beside them under the same name.
             if _is_generated_clip(video_path):
                 own = Path(video_path).with_suffix(".srt")
-                srt = own if own.parent.parent.name == "promo_reels" and own.exists() else None
+                news = _is_news(video_path)
+                srt = own if (news or own.parent.parent.name == "promo_reels") and own.exists() else None
                 online = False
+                if srt and news:            # above its strip, until the next file
+                    self.command("set_property", "file-local-options/sub-margin-y", _NEWS_SUB_MARGIN)
             else:
                 srt = subtitle_fetch.local_sidecar(video_path)
                 online = not srt and _wants_online_subtitles(video_path)
@@ -884,6 +887,8 @@ class MpvIPC:
                 clock_opts = clock_reel.prepare(path)
             except Exception:  # noqa: BLE001 — the reel still plays, just unfaded
                 logger.exception("Clock reel prepare failed")
+        elif _is_news(path):
+            opts.append(f"sub-margin-y={_NEWS_SUB_MARGIN}")     # its subtitles go above its strip
         elif not _is_generated_clip(path):
             import picture_box
             crop = picture_box.crop_for(self.last_file)
@@ -1092,6 +1097,15 @@ def _is_generated_clip(path: Optional[str]) -> bool:
         return os.path.abspath(str(path)).startswith(_GENERATED_CACHE_DIR)
     except Exception:  # noqa: BLE001
         return False
+
+
+# From the bottom, of a screen 720 high: the strip along the news is up to 115.
+_NEWS_SUB_MARGIN = 125
+
+
+def _is_news(path: str) -> bool:
+    """Is it a half hour of news the station made, its own or for another channel?"""
+    return os.path.abspath(str(path)).startswith(os.path.join(_GENERATED_CACHE_DIR, "news", ""))
 
 
 def _wants_online_subtitles(path: Optional[str]) -> bool:

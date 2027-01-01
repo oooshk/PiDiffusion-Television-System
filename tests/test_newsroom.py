@@ -917,6 +917,22 @@ class TheStrip(Away):
         self.assertEqual(desk.plain({"title": t, "text": t})["read"], t + ".")
         self.assertEqual(desk.spoken("It cost $140.9 million"), "It cost 140.9 million dollars.")
 
+    def test_yesterday_s_news_is_only_to_fill_up_with(self):
+        """A business story 36 hours old had been told 19 times: it was the only one of its section."""
+        from newsroom import studio
+        now, cfg = time.time(), {"look": "pdnn", "top": [], "headlines": 2, "sections": [{"id": "home", "amount": 3}, {"id": "business", "amount": 3}]}
+        s = [{"id": f"h{i}", "section": "home", "title": f"Zonk{i} quib{i}", "at": now - 3600 * (i + 1)} for i in range(6)]
+        s.insert(0, {"id": "b", "section": "business", "title": "Gucci blunder", "at": now - 20 * 3600})
+        secs, old = {x["id"]: 50.0 for x in s}, lambda x: desk.is_old(x, cfg)
+        had = lambda room: [x["id"] for x in studio.choose(room, [], s, secs, {"h0": 9}, None, old)]  # noqa: E731
+        self.assertNotIn("b", had(studio.CARD + 250))
+        self.assertIn("b", had(2 * studio.CARD + 350), "there is room for everything")
+        self.assertEqual([x["id"] for x in desk.leads(s, cfg)], ["h0", "h1"])
+        self.assertEqual([x["id"] for x in desk.leads(s[:1], cfg)], ["b"], "better than no headline")
+        self.assertFalse(desk.is_old({"id": "own-1", "at": 1, "section": "home"}, cfg))
+        self.assertFalse(desk.is_old({"id": "x", "at": now - 90 * 3600, "section": desk.FINALLY}, cfg))
+        self.assertFalse(desk.is_old(s[0], {"look": "pdsn"}), "most sports are not played every day")
+
     def test_how_much_of_a_section(self):
         from newsroom import studio
         s = [{"id": f"{k}{i}", "section": k, "title": f"{k} {i}"} for k in ("home", "sport") for i in range(8)]
