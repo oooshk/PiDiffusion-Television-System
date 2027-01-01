@@ -154,6 +154,9 @@ class PutOnAChannel(unittest.TestCase):
         with channels.scoped(2):
             self.assertNotEqual(producer._logo_cache_key(card), before, "its logo has been drawn again")
             self.assertEqual(producer.draw_again(), 0, "none is left with the old name")
+            os.utime(card["file_path"], (old, old))
+            self.assertEqual(producer.draw_again(lambda: False), 0, "not while somebody is watching")
+            self.assertEqual(producer.draw_again(), 1)
         self.assertGreater(Path(card["file_path"]).stat().st_mtime, old + 50)
         self.assertEqual({n for _w, _o, n in self.made}, {"WHIZZBANG"})
         after = self.read("two", "saved_sequences.json")

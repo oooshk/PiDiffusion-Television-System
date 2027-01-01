@@ -84,6 +84,7 @@ def test_the_player_can_be_started(monkeypatch):
     args = m._mpv_args()
     assert args[0].endswith("mpv") and "--saturation=-100" in args
     assert any(a.startswith("--glsl-shaders-append=") for a in args)
+    assert "--video-sync-max-audio-change=0.02" in args, "a film's music wavers at mpv's own"
 
 
 def test_a_look_never_works_at_the_full_size_of_the_screen():

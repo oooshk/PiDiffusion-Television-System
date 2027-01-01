@@ -404,6 +404,12 @@ class MpvIPC:
         # always applies unless the user explicitly overrides video-sync.
         if "--video-sync" not in extra_raw:
             args.append("--video-sync=display-resample")
+        # How far the sound may be nudged to stay with the picture, in per cent. mpv's own
+        # 0.125 went from one side to the other several times a minute, and a film's music
+        # wandered by 3 ms; at this it is 0.2 ms, and still keeps up (measured on a Pi 4,
+        # 1 January 2027). Two clocks in one machine differ by far less.
+        if "--video-sync-max-audio-change" not in extra_raw:
+            args.append("--video-sync-max-audio-change=0.02")
         for extra in extra_raw.split():
             args.append(extra)
         try:

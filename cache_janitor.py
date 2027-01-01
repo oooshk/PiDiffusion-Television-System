@@ -332,18 +332,20 @@ def run_once() -> dict:
             "producer_dynamic": dyn}
 
 
-def old_cards() -> int:
-    """Saved cards, on any channel, that still show a logo which has been drawn again since."""
+def old_cards(may=lambda: True) -> int:
+    """Saved cards, on any channel, that still show a logo which has been drawn again since.
+    One at a time, for as long as it `may`: a hundred of them, drawn during a film the evening
+    this was first installed, kept the Pi so busy that the film suffered (1 January 2027)."""
     import channels
     import producer
     done = 0
     for c in channels.list_channels():
         with channels.scoped(c["number"]):
-            done += producer.draw_again()
+            done += producer.draw_again(may)
     return done
 
 
-def start_background_loop(busy_when=lambda: False):
+def start_background_loop(nobody_watching=lambda: True):
     """Periodic check, same pattern as auto_schedule.py's daemon thread."""
     import threading
 
@@ -357,8 +359,8 @@ def start_background_loop(busy_when=lambda: False):
                 except Exception:  # noqa: BLE001
                     logger.exception("cache_janitor: background pass failed")
             try:
-                if not busy_when():
-                    old_cards()
+                if nobody_watching():
+                    old_cards(nobody_watching)
             except Exception:  # noqa: BLE001
                 logger.exception("cards with an old logo could not be drawn again")
             time.sleep(interval)

@@ -1840,12 +1840,14 @@ def _out_of_date(template: Dict[str, Any]) -> bool:
         return False
 
 
-def draw_again() -> int:
+def draw_again(may=lambda: True) -> int:
     """This channel's designs whose pictures have changed, saved again: the clip and the
     small picture each was given when it was made still show the old ones. How many."""
     done = 0
     for t in _load_registry():
         if _out_of_date(t):
+            if not may():
+                break
             done += bool(update_producer_template(t["id"], t["name"], t["elements"], t.get("background"),
                                                   t.get("hold_seconds", 5.0), t.get("kinds")))
     return done

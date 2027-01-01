@@ -1134,11 +1134,13 @@
                     <h2>AI-written scripts <small class="muted">(experimental)</small></h2>
                     <p class="hint"><a href="#" data-goto-ai>Models on this machine: add, change or remove them</a></p>
                     <p class="hint">Instead of picking from a fixed set of phrasings, ask a local LLM to write a fresh "coming up next" and evening round-up line each time — the voice above still speaks it. Runs ahead of time in the background; if the server is slow or unreachable it silently falls back to the usual phrasing, no effect on playout. Point Server URL at any Ollama-compatible server (this Pi or another machine on your network).</p>
+                    <label class="switch-row"><span>Same for every station <span class="hint-inline" id="voLlmSameHint"></span></span>
+                        <span class="switch"><input type="checkbox" id="voLlmSame"><span class="slider"></span></span></label>
                     <form id="voLlmForm" class="gen-form">
                         <label class="check span2"><input type="checkbox" id="voLlmEnabled"> Use an LLM to write these lines</label>
                         <div class="field"><label for="voLlmPrefer">Ask first</label><select id="voLlmPrefer"></select></div>
                         <label class="check"><input type="checkbox" id="voLlmFallback"> If that one can't help, ask the other</label>
-                        <h3 class="subhead span2">First writer <small class="muted">(this channel's own)</small></h3>
+                        <h3 class="subhead span2">First writer <small class="muted" id="voLlmWhose">(this channel's own)</small></h3>
                         <div class="field"><label for="voLlmName">Name</label>
                             <input type="text" id="voLlmName" maxlength="40" placeholder="First writer"></div>
                         <div class="field"><label for="voLlmApi">Kind of server</label>

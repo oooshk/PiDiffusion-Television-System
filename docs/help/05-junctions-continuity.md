@@ -130,6 +130,11 @@ on it.
 
 **Ask first** chooses which writer a channel tries before the others.
 
+**Same for every station**, at the top, gives all your channels one set of these settings,
+new channels included. It starts with those of the channel you are on, or of one that uses
+AI if that one doesn't. Anything you save there then counts everywhere. Turn it off and each
+channel goes back to the settings it had.
+
 ### AI on this machine
 
 **Presentation › Announcer › AI on this machine** runs a small model on the same computer

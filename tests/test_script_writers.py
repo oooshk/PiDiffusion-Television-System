@@ -243,5 +243,61 @@ class Saving(unittest.TestCase):
         self.assertEqual((got["api"], got["model"]), ("openai", "new"))
 
 
+class TheSameForAll(unittest.TestCase):
+    """One switch for every station (1 January 2027): each one's own settings wait underneath."""
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.on = 1
+        for n, sg in ((1, {"enabled": False}), (2, {"enabled": True, "base_url": "http://upstairs", "name": "G"}), (3, {"enabled": True, "base_url": "http://other"})):
+            (self.d / f"{n}.json").write_text(json.dumps({"speaking_rate": n, "script_generation": sg}))
+        test = self
+
+        class Scoped:
+            def __init__(self, n):
+                self.n = n
+
+            def __enter__(self):
+                self.was, test.on = test.on, self.n
+
+            def __exit__(self, *a):
+                test.on = self.was
+        import channels
+        here = lambda: self.d / f"{self.on}.json"     # noqa: E731
+        for where, name, to in ((voiceover_config, "_CONFIG_PATH", self.d / "voiceover_config.json"), (voiceover_config, "_resolved_config_path", here),
+                                (voiceover_config, "_write_config_path", here), (channels, "scoped", Scoped), (channels, "list_channels", lambda: [{"number": n} for n in (1, 2, 3)])):
+            p = mock.patch.object(where, name, to)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def writing(self, n):
+        self.on = n
+        return voiceover_config.load_voiceover_config()["script_generation"]
+
+    def test_turned_on_from_a_channel_without_ai_it_gives_it_to_that_one_too(self):
+        own = [(self.d / f"{n}.json").read_text() for n in (1, 2, 3)]
+        voiceover_config.share_writing(True)
+        self.assertTrue(voiceover_config.same_for_all())
+        self.assertEqual({self.writing(n)["base_url"] for n in (1, 2, 3)}, {"http://upstairs"})
+        self.assertTrue(all(self.writing(n)["enabled"] for n in (1, 2, 3)))
+        self.assertEqual([(self.d / f"{n}.json").read_text() for n in (1, 2, 3)], own, "no channel's own file is touched")
+
+    def test_what_is_saved_counts_everywhere_and_each_goes_back_to_its_own(self):
+        self.on = 3
+        voiceover_config.share_writing(True)
+        voiceover_config.save_voiceover_config({"speaking_rate": 1.5, "script_generation": {"temperature": 0.4}})
+        self.assertEqual([(self.writing(n)["base_url"], self.writing(n)["temperature"]) for n in (1, 2, 3)], [("http://other", 0.4)] * 3)
+        self.assertEqual((voiceover_config.load_voiceover_config()["speaking_rate"], self.writing(1) and voiceover_config.load_voiceover_config()["speaking_rate"]), (1.5, 1))
+        voiceover_config.share_writing(False)
+        self.assertEqual([self.writing(n).get("enabled") for n in (1, 2, 3)], [False, True, True])
+        self.assertEqual([self.writing(n).get("base_url") for n in (2, 3)], ["http://upstairs", "http://other"])
+        self.assertNotIn("temperature", self.writing(3))
+        voiceover_config.share_writing(True)
+        self.assertEqual(self.writing(2)["temperature"], 0.4, "as it was last left")
+
+    def test_it_is_not_private_and_is_backed_up(self):
+        import settings_backup
+        self.assertNotIn(voiceover_config._SHARED, settings_backup._PRIVATE_FILES)
+
+
 if __name__ == "__main__":
     unittest.main()

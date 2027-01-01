@@ -9998,28 +9998,41 @@ document.addEventListener('DOMContentLoaded', () => {
             voShifts = Array.isArray(cfg.vo_shifts) ? cfg.vo_shifts : [];
             voStyles = cfg.voice_styles || {};
             voLlmDefaultPrompt = cfg.default_system_prompt || '';
-            const sg = cfg.script_generation || {};
-            document.getElementById('voLlmEnabled').checked = !!sg.enabled;
-            document.getElementById('voLlmBaseUrl').value = sg.base_url || 'http://localhost:11434';
-            document.getElementById('voLlmModel').value = sg.model || 'qwen2.5:1.5b';
-            document.getElementById('voLlmName').value = sg.name || '';
-            document.getElementById('voLlmApi').value = sg.api || (/\/v1\/?$/.test(sg.base_url || '') ? 'openai' : 'ollama');
-            document.getElementById('voLlmFallback').checked = sg.fallback !== false;
-            showMainKey(cfg.main_key_set);
-            showSecondWriter(cfg.second_writer || {}, sg.prefer, cfg.local_writer);
-            document.getElementById('voLlmTimeout').value = sg.timeout_s ?? 12;
-            document.getElementById('voLlmTemperature').value = sg.temperature ?? 0.8;
-            document.getElementById('voLlmSystemPrompt').value = sg.system_prompt || voLlmDefaultPrompt;
+            showWriting(cfg);
         }
         renderVoShifts();
     });
     // Turning on the writer on this machine gives it to channels that had none: this page too.
     window.reloadVoiceover = async () => {
         const cfg = await api('/api/voiceover/config');
-        if (!cfg || cfg.error) return;
-        document.getElementById('voLlmEnabled').checked = !!(cfg.script_generation || {}).enabled;
-        showSecondWriter(cfg.second_writer || {}, (cfg.script_generation || {}).prefer, cfg.local_writer);
+        if (cfg && !cfg.error) showWriting(cfg);
     };
+    document.getElementById('voLlmSame').addEventListener('change', async (e) => {
+        const on = e.target.checked;
+        const r = await api('/api/script-writers/same', 'POST', { on });
+        if (r.error) { e.target.checked = !on; toast(r.error, 'err'); return; }
+        await window.reloadVoiceover();
+        toast(on ? 'Every station now uses these AI settings' : 'Each station is back to its own AI settings', 'ok');
+    });
+    function showWriting(cfg) {
+        const sg = cfg.script_generation || {}, same = !!cfg.same_writing;
+        document.getElementById('voLlmSame').checked = same;
+        document.getElementById('voLlmSameHint').textContent = same
+            ? '(what you save here is used by all of them; each one\'s own settings are kept for when this is off)'
+            : '(off: each station has its own)';
+        document.getElementById('voLlmWhose').textContent = same ? "(every station's)" : "(this channel's own)";
+        document.getElementById('voLlmEnabled').checked = !!sg.enabled;
+        document.getElementById('voLlmBaseUrl').value = sg.base_url || 'http://localhost:11434';
+        document.getElementById('voLlmModel').value = sg.model || 'qwen2.5:1.5b';
+        document.getElementById('voLlmName').value = sg.name || '';
+        document.getElementById('voLlmApi').value = sg.api || (/\/v1\/?$/.test(sg.base_url || '') ? 'openai' : 'ollama');
+        document.getElementById('voLlmFallback').checked = sg.fallback !== false;
+        showMainKey(cfg.main_key_set);
+        showSecondWriter(cfg.second_writer || {}, sg.prefer, cfg.local_writer);
+        document.getElementById('voLlmTimeout').value = sg.timeout_s ?? 12;
+        document.getElementById('voLlmTemperature').value = sg.temperature ?? 0.8;
+        document.getElementById('voLlmSystemPrompt').value = sg.system_prompt || voLlmDefaultPrompt;
+    }
     document.getElementById('btnVoLlmPromptReset').addEventListener('click', () => {
         document.getElementById('voLlmSystemPrompt').value = voLlmDefaultPrompt;
     });

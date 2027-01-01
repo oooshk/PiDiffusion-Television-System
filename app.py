@@ -179,6 +179,13 @@ def _station_is_busy() -> bool:
                 and getattr(direct_player, "_fill_rendering_since", None) is not None)
 
 
+def _nobody_watching() -> bool:
+    """Off the air, well into the closedown, or (for a station that never closes) the
+    small hours. For work that can wait, and that a film on the screen would suffer for."""
+    return bool(direct_player is None or direct_player.is_offair() or direct_player.well_closed_down()
+                or 3 <= datetime.now().hour < 5)
+
+
 # Break-detection jobs: keyed by (source, path). Decoding a whole file for
 # black/silence analysis takes real minutes, so it runs in a background
 # thread and the UI polls for completion rather than blocking a request.
@@ -7468,6 +7475,7 @@ def api_get_voiceover_config():
     cfg['default_system_prompt'] = DEFAULT_SYSTEM_PROMPT
     import script_writers
     cfg['second_writer'] = script_writers.public()      # shared by every channel; never its key
+    cfg['same_writing'] = voiceover_config.same_for_all()
     import local_writer
     here = local_writer.config()
     cfg['local_writer'] = {'on': here['on'], 'name': 'This machine'}
@@ -7489,6 +7497,13 @@ def api_update_voiceover_config():
     """Update voice-over configuration."""
     cfg = voiceover_config.save_voiceover_config(request.json or {})
     return jsonify({'status': 'updated', 'config': cfg})
+
+
+@app.route('/api/script-writers/same', methods=['POST'])
+def api_same_script_writing():
+    """Give every channel the same AI writing settings, or each its own again. Body: {on}."""
+    voiceover_config.share_writing(bool((request.json or {}).get('on')))
+    return jsonify({'status': 'updated', 'same_writing': voiceover_config.same_for_all()})
 
 
 @app.route('/api/script-writers/second', methods=['POST'])
@@ -7864,7 +7879,7 @@ if __name__ == '__main__':
     # Render-cache size cap (cache/normalized) — off by default in its own
     # config; evicts the oldest entries once the cache exceeds a configured
     # size. See cache_janitor.py for why this is a size cap, not true LRU.
-    cache_janitor.start_background_loop(busy_when=_station_is_busy)
+    cache_janitor.start_background_loop(nobody_watching=_nobody_watching)
     # Subtitle generation for programmes that have none — off by default in its
     # own config. The queue is drawn from the SCHEDULE (what airs in the next
     # few days), so this stays proportional to what someone might watch rather

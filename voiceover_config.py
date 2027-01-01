@@ -160,7 +160,64 @@ _CLOUD_VOICES = {
 }
 
 
+# One set of AI writing settings for every channel, if the owner wants that: {on, settings}.
+# Each channel's own stay in its own file untouched, for when it is turned off again.
+_SHARED = "script_generation_shared.json"
+
+
+def _shared_path() -> Path:
+    return _CONFIG_PATH.with_name(_SHARED)
+
+
+def _shared() -> dict:
+    try:
+        got = json.loads(_shared_path().read_text())
+        return got if isinstance(got, dict) and isinstance(got.get("settings"), dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _keep_shared(on: bool, settings: dict) -> None:
+    path = _shared_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"on": on, "settings": settings}, indent=2))
+    tmp.replace(path)
+
+
+def same_for_all() -> bool:
+    """Is every channel using the one set of AI writing settings?"""
+    return bool(_shared().get("on"))
+
+
+def share_writing(on: bool) -> None:
+    """Give every channel the same AI writing settings, or each its own again. The first time,
+    they are this channel's; if it does not use AI, those of one that does, so that turning
+    this on from a channel without it can't turn it off everywhere. After that, as last left."""
+    kept = _shared().get("settings")
+    if on and not kept:
+        import channels
+        kept = _own()["script_generation"]
+        for c in [] if kept.get("enabled") else channels.list_channels():
+            with channels.scoped(c["number"]):
+                theirs = _own()["script_generation"]
+            if theirs.get("enabled"):
+                kept = theirs
+                break
+    if kept:
+        _keep_shared(bool(on), kept)
+
+
 def load_voiceover_config() -> dict:
+    """This channel's settings; the AI writing ones are everybody's if they are shared."""
+    cfg = _own()
+    shared = _shared()
+    if shared.get("on"):
+        cfg["script_generation"] = dict(shared["settings"])
+    return cfg
+
+
+def _own() -> dict:
     cfg = dict(_DEFAULTS)
     try:
         data = json.loads(_resolved_config_path().read_text())
@@ -173,9 +230,12 @@ def load_voiceover_config() -> dict:
 
 
 def save_voiceover_config(patch: dict) -> dict:
-    cfg = load_voiceover_config()
+    cfg = _own()
+    shared = _shared()
     for k, v in patch.items():
-        if k == "script_generation" and isinstance(v, dict):
+        if k == "script_generation" and isinstance(v, dict) and shared.get("on"):
+            _keep_shared(True, {**shared["settings"], **v})
+        elif k == "script_generation" and isinstance(v, dict):
             # Changed, not replaced: the page does not send every setting in here,
             # and losing `api` left the server asked in the wrong language.
             cfg[k] = {**(cfg.get(k) or {}), **v}
@@ -187,7 +247,7 @@ def save_voiceover_config(patch: dict) -> dict:
             cfg[k] = v
     _write_config_path().parent.mkdir(parents=True, exist_ok=True)
     _write_config_path().write_text(json.dumps(cfg, indent=2))
-    return cfg
+    return load_voiceover_config()
 
 
 def list_piper_voices() -> list:
