@@ -1,0 +1,14 @@
+[Unit]
+Description=Check the NAS automounts every few minutes and heal a failed one
+
+[Timer]
+# First check shortly after boot, then every 5 minutes. The acceptance
+# criterion is that a NAS coming back is picked up within 5 minutes without
+# anybody touching the Pi.
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=nas-heal.service
+
+[Install]
+WantedBy=timers.target

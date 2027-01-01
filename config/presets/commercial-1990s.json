@@ -1,0 +1,113 @@
+{
+  "id": "commercial-1990s",
+  "name": "UK commercial channel, 1990s",
+  "description": "A UK regional commercial franchise under the 1990 Broadcasting Act and the new ITC: round-the-clock transmission with overnight filler instead of a sign-off, a relaxed advertising ceiling in more and longer breaks, breakfast television as a normal part of the day, and Teletext in place of ORACLE.",
+  "era": {
+    "country": "GB",
+    "years": "1990-1999",
+    "channel_type": "commercial_regional"
+  },
+
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+
+  "dayparts": [
+    { "name": "overnight",      "time_range": "00:00-04:00", "tags": ["music", "film", "chat-show"] },
+    { "name": "nightscreen",    "time_range": "04:00-06:00", "tags": [] },
+    { "name": "breakfast",      "time_range": "06:00-09:25", "tags": ["news", "variety"] },
+    { "name": "morning",        "time_range": "09:25-12:30", "tags": ["chat-show", "quiz"] },
+    { "name": "lunchtime_news", "time_range": "12:30-13:00", "tags": ["national_news"] },
+    { "name": "afternoon",      "time_range": "13:00-15:00", "tags": ["soap", "drama"] },
+    { "name": "kids_afternoon", "time_range": "15:00-17:00", "tags": ["kids", "cartoon"] },
+    { "name": "early_evening",  "time_range": "17:00-18:00", "tags": ["quiz", "news"] },
+    { "name": "regional_news",  "time_range": "18:00-18:30", "tags": ["local_news"] },
+    { "name": "early_peak",     "time_range": "18:30-19:30", "tags": ["soap", "quiz"] },
+    { "name": "peak",           "time_range": "19:30-22:00", "tags": ["drama", "comedy", "soap"] },
+    { "name": "news_at_ten",    "time_range": "22:00-22:30", "tags": ["national_news"] },
+    { "name": "late_evening",   "time_range": "22:30-24:00", "tags": ["film", "documentary", "chat-show"] },
+    { "name": "kids_saturday_morning", "time_range": "08:00-12:00", "day": "saturday",
+      "tags": ["kids", "cartoon"] }
+  ],
+
+  "lineup": [
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "12:30", "tag": "national_news",
+      "note": "Lunchtime national bulletin — a 1990s addition to the weekday spine." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:00", "tag": "local_news",
+      "note": "Regional news magazine, still the fixed early-evening anchor." },
+    { "days": ["tuesday", "thursday"],
+      "time": "19:00", "tag": "soap",
+      "note": "Rural continuing drama, twice weekly at seven." },
+    { "days": ["monday", "wednesday", "friday"],
+      "time": "19:30", "tag": "soap",
+      "note": "Thrice-weekly continuing drama — it went from two episodes to three in late 1989 and stayed there for most of this decade." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "22:00", "tag": "national_news",
+      "note": "News at Ten. Still fixed here; in practice it was moved in March 1999, which is the single biggest change to the commercial evening in this decade." },
+    { "days": ["saturday"], "time": "08:00", "tag": "kids",
+      "note": "Saturday-morning children's block." },
+    { "days": ["sunday"], "time": "20:00", "tag": "drama",
+      "note": "Sunday-night popular drama — the format commercial TV built its weekend peak on through the 1990s." }
+  ],
+
+  "advertising": {
+    "enabled": true,
+    "model": "uk_itc",
+    "minutes_per_hour": 7.5,
+    "peak_minutes_per_hour": 8.0,
+    "internal_breaks_per_hour": 3,
+    "break_target_seconds": 180,
+    "break_min_seconds": 90,
+    "break_max_seconds": 240,
+    "spot_seconds_typical": [30, 45],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 8,
+    "min_part_minutes": 7
+  },
+
+  "content_mix": {
+    "film_ratio": 0.30,
+    "programme_ratio": 0.70,
+    "genre_distribution": {
+      "drama": 0.18,
+      "soap": 0.15,
+      "comedy": 0.14,
+      "kids": 0.12,
+      "quiz": 0.12,
+      "documentary": 0.10,
+      "news": 0.09,
+      "chat-show": 0.05,
+      "variety": 0.05
+    },
+    "film_genre_distribution": {
+      "action": 0.25,
+      "comedy": 0.20,
+      "drama": 0.20,
+      "thriller": 0.20,
+      "sci-fi": 0.15
+    }
+  },
+
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "general",
+    "look": "pdtext"
+  },
+
+  "notes": [
+    "Closedown effectively disappears. Several regional stations were already running through the night by 1988; by the early 1990s the overnight hours were normal transmission — music and pop strands, repeats, imported series, and eventually pages of text. commercial TV Nightscreen, the text-page filler this preset's 04:00-06:00 daypart stands in for, did not launch until 1999, so for most of the decade those hours carried real programming rather than captions.",
+    "ORACLE lost the teletext licence to Teletext Ltd and closed on 31 December 1992, so the service name here is 'Teletext' rather than ORACLE. Page 888 for subtitles is unchanged — that convention outlasted both operators.",
+    "Advertising relaxes but not without limit. The IBA gave way to the ITC in January 1991, and the European Television Without Frontiers directive set the outer bounds: no more than 15% of daily transmission time and no more than 12 minutes in any one clock hour. The ITC held commercial TV to an average around seven minutes an hour across the day with a little more in peak. The 7.5 and 8.0 figures here are a reasonable working average for the decade rather than a rule quoted from the Code — treat them as a dial, not a citation.",
+    "Longer breaks with more spots in them is the visible difference from the 1980s: three internal breaks an hour rather than two, three minutes rather than two and a bit, and eight spots in a break where the 1980s preset allows six.",
+    "Simplifications. Breakfast is modelled as one continuous 06:00-09:25 daypart, but the contractor changed mid-decade — TV-am held the licence until 31 December 1992 and GMTV from 1 January 1993, with quite different output. News at Ten is pinned at 22:00 for the whole decade even though it moved in March 1999. children's television's real weekday window was narrower than the 15:00-17:00 block used here."
+  ]
+}

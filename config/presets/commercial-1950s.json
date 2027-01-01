@@ -1,0 +1,126 @@
+{
+  "id": "commercial-1950s",
+  "name": "UK commercial channel, 1950s",
+  "description": "Independent Television in its first years: black and white, on for a few hours a day by law, with spot adverts new and strictly counted. Westerns, variety and quiz shows with money prizes.",
+  "era": {
+    "country": "GB",
+    "years": "1955-1959",
+    "channel_type": "commercial_regional"
+  },
+  "broadcast_day": {
+    "start": "16:00",
+    "end": "23:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": {
+        "start": "14:00",
+        "end": "23:00"
+      },
+      "sunday": {
+        "start": "14:00",
+        "end": "23:00"
+      }
+    }
+  },
+  "picture": "mono_405",
+  "dayparts": [
+    {
+      "name": "afternoon",
+      "time_range": "14:00-17:00",
+      "tags": ["sport", "variety"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "17:00-18:00",
+      "tags": ["kids"]
+    },
+    {
+      "name": "toddlers_truce",
+      "time_range": "18:00-19:00",
+      "tags": ["music", "documentary"]
+    },
+    {
+      "name": "early_peak",
+      "time_range": "19:00-20:00",
+      "tags": ["quiz", "western", "adventure"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "20:00-22:00",
+      "tags": ["variety", "drama", "comedy"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-23:00",
+      "tags": ["drama", "film"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "23:00-14:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "17:00",
+      "tag": "kids",
+      "note": "Children's hour."
+    },
+    {
+      "days": ["monday", "thursday"],
+      "time": "19:30",
+      "tag": "quiz",
+      "note": "A quiz with prizes, the hit of the new channel."
+    },
+    {
+      "days": ["sunday"],
+      "time": "20:00",
+      "tag": "variety",
+      "note": "The big Sunday variety show."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "uk_ita",
+    "minutes_per_hour": 6.0,
+    "peak_minutes_per_hour": 8.0,
+    "internal_breaks_per_hour": 2,
+    "break_target_seconds": 120,
+    "break_min_seconds": 60,
+    "break_max_seconds": 165,
+    "spot_seconds_typical": [15, 60],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.2,
+    "programme_ratio": 0.8,
+    "genre_distribution": {
+      "variety": 0.22,
+      "quiz": 0.16,
+      "drama": 0.2,
+      "comedy": 0.14,
+      "western": 0.08,
+      "adventure": 0.08,
+      "kids": 0.12
+    },
+    "film_genre_distribution": {
+      "comedy": 0.35,
+      "western": 0.25,
+      "drama": 0.25,
+      "war": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["The rule in 1955 was at most 35 hours of programmes from Monday to Friday, no more than eight in a day, and nothing from 6 to 7pm. The gap ended on 16 February 1957.", "Adverts were to average six minutes an hour over the day, with up to eight in any one hour.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

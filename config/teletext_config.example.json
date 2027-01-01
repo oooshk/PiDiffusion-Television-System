@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "header_text": "",
+  "strapline": "",
+  "look": "pdtext",
+  "set": "general",
+  "weather_location": {
+    "name": "LONDON",
+    "lat": 51.5072,
+    "lon": -0.1276
+  },
+  "music_source": "",
+  "carousel_page": "auto"
+}

@@ -1,0 +1,131 @@
+{
+  "id": "au-1990s",
+  "name": "Australian commercial channel, 1990s",
+  "description": "Round the clock now: breakfast news, American comedies, home-made police and hospital drama, lifestyle programmes and late films.",
+  "era": {
+    "country": "AU",
+    "years": "1990-1999",
+    "channel_type": "commercial_metropolitan"
+  },
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "overnight",
+      "time_range": "00:00-06:00",
+      "tags": ["film", "drama"]
+    },
+    {
+      "name": "breakfast",
+      "time_range": "06:00-09:00",
+      "tags": ["news", "cartoon"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "09:00-16:00",
+      "tags": ["chat-show", "soap", "film"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "16:00-17:30",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "17:30-18:00",
+      "tags": ["quiz"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:00-19:00",
+      "tags": ["national_news", "local_news"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "19:00-22:30",
+      "tags": ["comedy", "drama", "crime", "documentary"]
+    },
+    {
+      "name": "late_night",
+      "time_range": "22:30-24:00",
+      "tags": ["film", "chat-show"]
+    },
+    {
+      "name": "kids_saturday_morning",
+      "time_range": "07:00-12:00",
+      "day": "saturday",
+      "tags": ["kids", "cartoon"]
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "16:00",
+      "tag": "kids",
+      "note": "Children's programmes after school."
+    },
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "17:30",
+      "tag": "quiz",
+      "note": "The quiz before the news."
+    },
+    {
+      "days": ["sunday"],
+      "time": "20:30",
+      "tag": "film",
+      "note": "The Sunday-night film."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "au_code",
+    "minutes_per_hour": 13.0,
+    "peak_minutes_per_hour": 13.0,
+    "internal_breaks_per_hour": 4,
+    "break_target_seconds": 180,
+    "break_min_seconds": 90,
+    "break_max_seconds": 240,
+    "spot_seconds_typical": [15, 30],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 8,
+    "min_part_minutes": 7
+  },
+  "content_mix": {
+    "film_ratio": 0.25,
+    "programme_ratio": 0.75,
+    "genre_distribution": {
+      "comedy": 0.24,
+      "drama": 0.2,
+      "soap": 0.1,
+      "crime": 0.12,
+      "documentary": 0.08,
+      "chat-show": 0.06,
+      "kids": 0.1,
+      "quiz": 0.06,
+      "sport": 0.04
+    },
+    "film_genre_distribution": {
+      "action": 0.3,
+      "comedy": 0.3,
+      "thriller": 0.2,
+      "romance": 0.1,
+      "drama": 0.1
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["Thirteen minutes of advertising an hour is this preset's choice.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

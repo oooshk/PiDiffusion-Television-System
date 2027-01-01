@@ -1,0 +1,39 @@
+{
+  "_comment": "Junction templates describe what happens at a programme break or sign-off: the ordered sequence of pieces, and (for ad breaks) what fraction of spots are promo trailers rather than adverts. 'continuity' is a structural placeholder for a spoken announcement (e.g. 'Coming up next...') -- it composes automatically once the voiceover/TTS feature is built; until then it's a no-op. standard_break/prime_time_break are MID-PROGRAMME breaks (splitting one show into parts) -- they never show the station ident, even if listed here, real UK TV convention is that idents mark a change of programme, not a mid-show ad break; the ident between two DIFFERENT programmes is inserted separately, once, by schedule_builder.insert_idents_between_programmes(). closedown is not a mid-programme break, so its ident is real (the sign-off ident before the test card).",
+  "daypart_overrides": {
+    "closedown": "closedown",
+    "prime_time": "prime_time_break"
+  },
+  "default": "standard_break",
+  "templates": {
+    "closedown": {
+      "description": "End of the broadcast day: goodnight continuity, the ident, the ETV clock, the national anthem, then the teletext loop until morning (falls back to a plain test card only if teletext can't be built)",
+      "promo_ratio": 0,
+      "sequence": [
+        "continuity",
+        "ident",
+        "clock",
+        "anthem",
+        "testcard"
+      ]
+    },
+    "prime_time_break": {
+      "description": "Mid-programme break in prime time: bumper -> adverts (more promo trailers) -> continuity -> back into the next part. No ident (see _comment).",
+      "promo_ratio": 0.4,
+      "sequence": [
+        "bumper",
+        "adverts",
+        "continuity"
+      ]
+    },
+    "standard_break": {
+      "description": "Mid-programme break: end-of-part bumper -> adverts (mostly) -> brief continuity -> back into the next part. No ident (see _comment).",
+      "promo_ratio": 0.2,
+      "sequence": [
+        "bumper",
+        "adverts",
+        "continuity"
+      ]
+    }
+  }
+}

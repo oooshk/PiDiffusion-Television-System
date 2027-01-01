@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+    /* Embedded in an HA dashboard, this page is opened as /remote?k=... (the
+       remote key, see auth.py). Pass the key on to this station's own requests. */
+    (function () {
+        var key = new URLSearchParams(location.search).get('k');
+        if (!key) return;
+        var realFetch = window.fetch;
+        window.fetch = function (u, opts) {
+            try {
+                if (typeof u === 'string') {
+                    var x = new URL(u, location.href);
+                    if (x.host === location.host && !x.searchParams.has('k')) {
+                        x.searchParams.set('k', key);
+                        u = x.pathname + x.search;
+                    }
+                }
+            } catch (e) { /* leave it as it was */ }
+            return realFetch.call(this, u, opts);
+        };
+    })();
+    </script>
+<meta charset="utf-8">
+<!-- viewport-fit + user-scalable=no: this is a handset control surface, and a
+     stray double-tap zooming the keypad mid-programme is worse than useless. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<!-- Add to Home Screen: opens chromeless, so it behaves like the handset it
+     is standing in for rather than a web page with a URL bar. The manifest is
+     what carries that on Android — icon, name and standalone display — and is
+     built per-station in app.py so the label is the real call sign. -->
+<link rel="manifest" href="/remote.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Remote">
+<!-- iOS reads none of the manifest's icons, so it needs telling separately. -->
+<link rel="apple-touch-icon" href="/static/icons/remote-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/static/icons/remote-512.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/remote-192.png">
+<title>Remote</title>
+<style>
+:root {
+    --bg: #101014; --case: #1c1c22; --case-2: #26262e; --line: #34343e;
+    --text: #e9e9f0; --muted: #8d8d9c; --accent: #4ea1ff;
+    --red: #d9483b; --green: #3f9c52; --yellow: #d8b021; --blue: #3a6fd8;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* min-height, not height: a fixed-height flex body cannot grow past the
+   viewport, so on a short screen the bottom allowance above had nothing to
+   push into and the last row was clipped rather than merely covered. */
+html, body { margin: 0; min-height: 100%; }
+body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    /* Safe areas so the bottom row clears the home indicator — PLUS a fixed
+       allowance under it. env(safe-area-inset-bottom) covers an iOS home
+       indicator, but Android's navigation bar is not reported through it in an
+       ordinary browser tab (only in a standalone/installed window), so on a
+       phone it sat over the last row of keys.
+
+       This was 64px, chosen as "enough for a three-button bar", and it was
+       still covering Now & Next and Control Room on the operator's handset
+       (2026-08-13). There is no reliable way to MEASURE that bar from the
+       page, so the number is a guess either way and the only question is which
+       direction to be wrong in: too much leaves a strip of empty background
+       below the last row, too little leaves a button you cannot press. 140px
+       clears a three-button bar with room to spare, and on a device that DOES
+       report an inset the two add up. */
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+             calc(max(10px, env(safe-area-inset-bottom)) + 140px) max(10px, env(safe-area-inset-left));
+    display: flex; justify-content: center;
+    user-select: none;
+}
+.handset { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+
+/* ---- readout ---- */
+.screen {
+    background: #06060a; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; min-height: 62px;
+    display: flex; flex-direction: column; gap: 3px; justify-content: center;
+}
+.screen .row1 { display: flex; align-items: baseline; gap: 8px; }
+.chip {
+    font: 700 0.95rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--accent); color: #04040a; padding: 4px 7px; border-radius: 5px;
+}
+.chip.off { background: var(--red); color: #fff; }
+.now { font-size: .84rem; color: var(--text); overflow: hidden;
+       text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.meta { font-size: .72rem; color: var(--muted); display: flex; gap: 10px; }
+.meta .on { color: var(--accent); font-weight: 700; }
+
+/* ---- buttons ---- */
+.grid { display: grid; gap: 8px; }
+.gsearch { display: flex; gap: 8px; }
+.gsearch input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 10px 12px;
+    border-radius: 12px; border: 1px solid var(--line); background: #06060a; color: var(--text);
+    user-select: text; -webkit-user-select: text; }
+.gsearch button { flex: 0 0 56px; }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g5 { grid-template-columns: repeat(5, 1fr); }
+.g2 { grid-template-columns: repeat(2, 1fr); }
+/* However many keys are showing, sharing the row equally. */
+.auto { grid-auto-flow: column; grid-auto-columns: 1fr; }
+/* .grid and the button rules set display, which beats the browser's own
+   [hidden] rule: without this, "hidden" rows stayed on the handset. */
+[hidden] { display: none !important; }
+button {
+    font: inherit; color: var(--text); background: var(--case);
+    border: 1px solid var(--line); border-radius: 11px;
+    /* 52px minimum: a thumb target you can hit without looking. */
+    min-height: 52px; padding: 8px 6px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; line-height: 1.15; transition: transform .04s, background .12s;
+}
+button small { font-size: .62rem; color: var(--muted); font-weight: 600;
+               letter-spacing: .03em; text-transform: uppercase; }
+button:active { transform: scale(.96); background: var(--case-2); }
+/* Every tap is a button press, never a zoom gesture: without this a phone
+   holds each tap ~300 ms to see if it is a double-tap, and swallows the
+   second of two quick taps as one - "press it several times". 2026-12-02 */
+html, body, button, [data-act], [data-digit] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button.lit { background: var(--accent); color: #04040a; border-color: transparent; }
+button.lit small { color: #04040a; opacity: .75; }
+.num { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tall { min-height: 60px; }
+.standby { color: var(--red); font-size: 1.2rem; }
+.fx { min-height: 40px; border: 0; }
+.fx-red { background: var(--red); } .fx-green { background: var(--green); }
+.fx-yellow { background: var(--yellow); color: #241f04; } .fx-blue { background: var(--blue); }
+.section { font-size: .64rem; color: var(--muted); text-transform: uppercase;
+           letter-spacing: .09em; margin: 2px 2px -4px; font-weight: 700; }
+.rocker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rocker button { min-height: 56px; }
+/* D-pad: a 3x3 with the arrows on the cross and OK in the middle, which is
+   the shape a thumb already knows. Round, so it reads as a pad rather than as
+   five more of the square buttons around it. */
+.dpad {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr); gap: 6px;
+    width: 210px; margin: 2px auto; aspect-ratio: 1;
+}
+.dpad button { min-height: 0; border-radius: 14px; font-size: 1.1rem; }
+.dp-up { grid-area: 1 / 2; } .dp-left { grid-area: 2 / 1; }
+.dp-ok { grid-area: 2 / 2; border-radius: 50%; font-weight: 700;
+         font-size: .95rem; background: var(--case-2); }
+.dp-ok:active { background: var(--accent); color: #04040a; }
+.dp-right { grid-area: 2 / 3; } .dp-down { grid-area: 3 / 2; }
+/* Dimmed until the guide is up, since that is the only thing they drive. */
+.dpad.idle button, .idle button, button.idle { opacity: .45; }
+/* The record light, in the one colour every machine with a timer used. */
+.rec { color: var(--red); font-size: 1.15rem; }
+/* The digits change meaning with the mode; say which, don't make them guess. */
+#digitMode { transition: color .2s; }
+#digitMode.text { color: var(--accent); }
+.toast {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    background: #000d; border: 1px solid var(--line); color: var(--text);
+    padding: 8px 14px; border-radius: 999px; font-size: .8rem;
+    opacity: 0; pointer-events: none; transition: opacity .18s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="handset">
+
+    <div class="screen">
+        <div class="row1">
+            <span class="chip" id="chChip">CH --</span>
+            <span class="now" id="nowTitle">—</span>
+        </div>
+        <div class="meta">
+            <span id="volReadout">VOL --</span>
+            <span id="digitMode">numbers: channel</span>
+        </div>
+    </div>
+
+    <!-- Info sits with Guide and Text because it is the third of the same
+         family: things you put ON SCREEN over the programme and take off
+         again. All three are toggles. -->
+    <div class="grid g5">
+        <button data-act="standby_toggle"><span class="standby">⏻</span><small>Standby</small></button>
+        <button data-act="show_epg" id="btnGuide">📋<small>Guide</small></button>
+        <button data-act="info" id="btnInfo">ℹ<small>Info</small></button>
+        <button data-act="show_teletext" id="btnText">📰<small>Text</small></button>
+        <button data-act="toggle_subtitles">💬<small>Subs</small></button>
+    </div>
+
+    <!-- D-pad. The guide needs real arrows and an OK, and a handset is where a
+         hand expects to find them; the contextual reuse of CH/subpage below is
+         a convenience, not the only way in. Arrows do nothing unless the guide
+         is up — see DirectPlayout.show_epg. -->
+    <form class="gsearch" id="guideSearch" autocomplete="off">
+        <input type="search" id="guideQ" placeholder="Find in guide…" enterkeyhint="search">
+        <button type="submit">🔍</button>
+    </form>
+    <div class="dpad" id="dpad">
+        <button class="dp-up" data-act="epg_up">▲</button>
+        <button class="dp-left" data-act="epg_left">◀</button>
+        <button class="dp-ok" data-act="select">OK</button>
+        <button class="dp-right" data-act="epg_right">▶</button>
+        <button class="dp-down" data-act="epg_down">▼</button>
+    </div>
+
+    <div class="rocker">
+        <button data-act="channel_up" class="tall">▲<small id="lblChUp">Channel</small></button>
+        <button data-act="volume_up" class="tall">VOL ▲<small>Volume</small></button>
+        <button data-act="channel_down" class="tall">▼<small id="lblChDn">Channel</small></button>
+        <button data-act="volume_down" class="tall">VOL ▼<small>Volume</small></button>
+    </div>
+
+    <div class="grid g3">
+        <button data-digit="1" class="num">1</button>
+        <button data-digit="2" class="num">2</button>
+        <button data-digit="3" class="num">3</button>
+        <button data-digit="4" class="num">4</button>
+        <button data-digit="5" class="num">5</button>
+        <button data-digit="6" class="num">6</button>
+        <button data-digit="7" class="num">7</button>
+        <button data-digit="8" class="num">8</button>
+        <button data-digit="9" class="num">9</button>
+        <button data-act="mute_toggle" id="btnMute">🔇<small>Mute</small></button>
+        <button data-digit="0" class="num">0</button>
+        <button data-act="return_to_schedule">↩<small>Live TV</small></button>
+    </div>
+
+    <div class="section" id="secTtx">Teletext</div>
+    <div class="grid g4">
+        <button class="fx fx-red" data-act="fastext_red"></button>
+        <button class="fx fx-green" data-act="fastext_green"></button>
+        <button class="fx fx-yellow" data-act="fastext_yellow"></button>
+        <button class="fx fx-blue" data-act="fastext_blue"></button>
+    </div>
+    <div class="grid g3">
+        <button data-act="teletext_subpage_prev">◀<small id="lblPrev">Subpage</small></button>
+        <button data-act="teletext_reveal" id="btnOk"><span id="okIcon">👁</span><small id="lblOk">Reveal</small></button>
+        <button data-act="teletext_subpage_next">▶<small id="lblNext">Subpage</small></button>
+    </div>
+
+    <!-- PLAYBACK. One set of keys for whatever is playing: catch-up, a clip
+         or a tape. static/transport.js shows only the ones that do something
+         now; everything starts hidden until the first poll says which. -->
+    <div class="section" id="secTransport" hidden></div>
+    <div class="grid g4" id="skipRow" hidden>
+        <button data-act="seek_back_long">⏪<small>5 min</small></button>
+        <button data-act="seek_back">◀◀<small>10 sec</small></button>
+        <button data-act="seek_forward">▶▶<small>30 sec</small></button>
+        <button data-act="seek_forward_long">⏩<small>5 min</small></button>
+    </div>
+    <!-- The counter, so the handset agrees with the television. -->
+    <div class="section" id="tapeCounter" hidden style="text-align:center;font-variant-numeric:tabular-nums"></div>
+    <div class="grid auto" id="playRow" hidden>
+        <button data-act="tape_rw" id="keyRew">◀◀<small>Rewind</small></button>
+        <button data-act="pause" id="keyPlay"><span>❚❚</span><small>Pause</small></button>
+        <button data-act="stop" id="keyStop">■<small>Stop</small></button>
+        <button data-act="tape_ff" id="keyFf">▶▶<small>F. Fwd</small></button>
+    </div>
+
+    <!-- THE VIDEO RECORDER: only when tape mode is the one chosen. Record is
+         there while the guide is up, because that is what it records from. -->
+    <div class="section" id="secRecorder" hidden>Video recorder</div>
+    <div class="grid auto" id="recorderRow" hidden>
+        <button data-act="record" id="keyRecord"><span class="rec">●</span><small>Record</small></button>
+        <button data-act="show_tapes" id="btnTapes">📼<small>Tapes</small></button>
+        <button data-act="tape_speed" id="btnSpeed">SP<small>Rec speed</small></button>
+        <button data-act="plus_code" id="btnPlus">＋<small>PLUS+ code</small></button>
+    </div>
+
+    <div class="grid g2">
+        <button data-act="now_next">📺<small>Now &amp; Next</small></button>
+        <a href="/" style="text-decoration:none"><button style="width:100%">🎛<small>Control Room</small></button></a>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/static/transport.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let toastTimer = null;
+function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1400);
+}
+
+// Every button goes through the SAME named actions the HDMI-CEC and local
+// remotes use (remote_actions.ACTIONS), so this handset and the physical one
+// cannot drift apart — see /api/remote/<action>.
+async function fire(action) {
+    try {
+        const r = await fetch('/api/remote/' + encodeURIComponent(action),
+                              { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: '{}' });
+        if (r.status === 401) { showPairing(); return; }
+        if (!r.ok) toast('✕ ' + action);
+    } catch (e) { toast('✕ offline'); }
+    refresh();
+    // The station answers before it has acted, so look again once it has.
+    setTimeout(refresh, 700); setTimeout(refresh, 2000);
+}
+
+// A number key is a teletext PAGE while text is on screen and a CHANNEL
+// otherwise. The decision is made on the server (remote_actions._fire_digit)
+// rather than here, so a physical remote's number keys behave identically —
+// this page only has to SAY which mode it is in.
+async function digit(d) { await fire('digit_' + d); }
+
+let mode = { teletext: false };
+async function refresh() {
+    try {
+        const r = await fetch('/api/control/mode', { cache: 'no-store' });
+        if (!r.ok) return;
+        mode = await r.json();
+    } catch (e) { return; }
+    const chip = $('#chChip');
+    chip.textContent = mode.offair ? 'OFF AIR'
+                     : 'CH ' + String(mode.channel ?? '--').padStart(2, '0');
+    chip.classList.toggle('off', !!mode.offair);
+    $('#nowTitle').textContent = mode.now || '—';
+    $('#volReadout').textContent = mode.mute ? 'MUTED'
+                                 : 'VOL ' + (mode.volume ?? '--');
+    const dm = $('#digitMode');
+    dm.textContent = mode.plus_entry ? 'numbers: PLUS+ code'
+                   : mode.teletext ? 'numbers: teletext page' : 'numbers: channel';
+    dm.classList.toggle('text', !!mode.teletext);
+    $('#btnText').classList.toggle('lit', !!mode.teletext);
+    $('#btnMute').classList.toggle('lit', !!mode.mute);
+    // While the guide is up the arrows navigate IT — the server does the
+    // remapping (remote_actions._GUIDE_REMAP) so a physical remote behaves the
+    // same; all this does is stop the labels lying about what they will do.
+    const g = !!mode.epg;
+    $('#btnGuide').classList.toggle('lit', g);
+    $('#lblChUp').textContent = g ? 'Channel up' : 'Channel';
+    $('#lblChDn').textContent = g ? 'Channel down' : 'Channel';
+    $('#lblPrev').textContent = g ? 'Earlier' : 'Subpage';
+    $('#lblNext').textContent = g ? 'Later' : 'Subpage';
+    $('#lblOk').textContent = g ? 'OK · Play' : 'Reveal';
+    $('#okIcon').textContent = g ? '▶' : '👁';
+    $('#btnOk').classList.toggle('lit', g);
+    // The tape shelf drives the same pad, so it lights it too — and its OK
+    // plays a tape rather than a programme.
+    const tp = !!mode.tapes;
+    $('#secTtx').textContent = tp ? 'Tapes' : (g ? 'Guide' : 'Teletext');
+    if (tp) {
+        $('#lblChUp').textContent = 'Tape up';
+        $('#lblChDn').textContent = 'Tape down';
+        $('#lblOk').textContent = 'OK · Play tape';
+        $('#okIcon').textContent = '📼';
+    }
+    // The pad drives the guide and the shelf, so dim it when neither is up.
+    $('#dpad').classList.toggle('idle', !(g || tp));
+    paintTransport(mode, '');     // which playback keys there are: static/transport.js
+    $('#btnTapes').classList.toggle('lit', tp);
+    // The switch says what it IS, not what pressing it would do — that is
+    // what a switch on the front of a deck does.
+    $('#btnSpeed').firstChild.textContent = mode.tape_speed || 'SP';
+    $('#btnPlus').classList.toggle('lit', !!mode.plus_entry);
+    // The counter, so the handset and the television agree about where the
+    // tape is. Only while one is playing: on the shelf the position of every
+    // tape is already on screen, under the cursor.
+    const c = mode.tape_counter;
+    const showCount = !!mode.tape_playing && typeof c === 'number';
+    $('#tapeCounter').hidden = !showCount;
+    if (showCount) {
+        const s = Math.max(0, Math.round(c));
+        $('#tapeCounter').textContent =
+            `${(mode.tape_playing || {}).label || 'TAPE'}   `
+            + `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`
+            + `:${String(s % 60).padStart(2, '0')}`;
+    }
+}
+
+// Fire on finger-UP over the same button (pointer events), not on `click`:
+// a click is held back and can be eaten by the browser's gesture handling,
+// so quick presses went missing. A press that slides off the button, or that
+// turns into a scroll (pointercancel), does nothing. `click` stays only for
+// keyboard / assistive input, which never produces a pointer press.
+let pressed = null;
+function act(b) {
+    if (b.dataset.digit !== undefined) digit(b.dataset.digit);
+    else fire(b.dataset.act);
+}
+document.addEventListener('pointerdown', (e) => {
+    pressed = e.target.closest('[data-act],[data-digit]');
+});
+document.addEventListener('pointercancel', () => { pressed = null; });
+document.addEventListener('pointerup', (e) => {
+    const b = e.target.closest('[data-act],[data-digit]');
+    if (b && b === pressed) { act(b); b.dataset.firedByPointer = '1'; }
+    pressed = null;
+});
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act],[data-digit]');
+    if (!b) return;
+    if (b.dataset.firedByPointer) { delete b.dataset.firedByPointer; return; }
+    act(b);
+});
+// Haptic confirmation where the platform offers it — you are not looking at
+// the screen while pressing these.
+document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-act],[data-digit]') && navigator.vibrate) navigator.vibrate(8);
+});
+
+// Guide search: type part of a name, the guide opens with the cursor on the
+// next showing; search again for the one after.
+$('#guideSearch').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = $('#guideQ').value.trim();
+    if (!q) return;
+    try {
+        const r = await fetch('/api/epg/search', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q }) });
+        const d = await r.json();
+        if (d.status === 'found') toast(`${d.title} · ${d.channel} ${d.when}` + (d.of > 1 ? `  (${d.match}/${d.of})` : ''));
+        else toast(d.message || d.error || 'Not found');
+    } catch (err) { toast('✕ offline'); }
+    refresh();
+});
+
+refresh();
+setInterval(refresh, 5000);
+// Catch up immediately when the phone comes back from the lock screen rather
+// than showing a stale channel for up to five seconds.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+    <!-- Pairing: only shown when the station has a login switched on and this
+         phone has not been paired yet. See auth.py. -->
+    <div id="pairBox" style="position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(5,8,20,.92)">
+      <form id="pairForm" style="width:min(320px,88vw);background:#0c1228;border:2px solid #ffd600;border-radius:10px;padding:22px;color:#e8ecff;font:16px system-ui,sans-serif">
+        <div style="font-weight:700;font-size:1.15rem;margin-bottom:6px">Pair this remote</div>
+        <div style="color:#9aa3c7;font-size:.9rem;margin-bottom:14px">On the control panel, open <b>Station › Remotes</b> and press <b>Pair a remote</b>. Type the 6-digit code it shows.</div>
+        <input id="pairCode" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="123456"
+               style="width:100%;box-sizing:border-box;font-size:1.6rem;letter-spacing:.3em;text-align:center;padding:10px;border-radius:6px;border:1px solid #3a4475;background:#0a0f26;color:#fff">
+        <button type="submit" style="margin-top:14px;width:100%;padding:11px;border:0;border-radius:6px;background:#ffd600;color:#111;font-weight:700;font-size:1rem">Pair</button>
+        <div id="pairErr" style="color:#ff8a80;min-height:1.2em;margin-top:8px;font-size:.88rem"></div>
+      </form>
+    </div>
+    <script>
+    function showPairing() { document.getElementById('pairBox').style.display = 'grid'; document.getElementById('pairCode').focus(); }
+    async function claimPairing(code) {
+        const err = document.getElementById('pairErr');
+        err.textContent = '';
+        try {
+            const r = await fetch('/api/auth/pair/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code, name: (navigator.userAgentData?.platform || navigator.platform || 'Phone') + ' remote' }) });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) { document.getElementById('pairBox').style.display = 'none'; history.replaceState(null, '', '/remote'); toast('✓ Paired'); return true; }
+            err.textContent = d.error || 'Could not pair';
+        } catch (e) { err.textContent = 'The station did not answer'; }
+        showPairing();
+        return false;
+    }
+    document.getElementById('pairForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        claimPairing(document.getElementById('pairCode').value.replace(/\s/g, ''));
+    });
+    (async () => {
+        const code = new URLSearchParams(location.search).get('pair');
+        try {
+            const st = await (await fetch('/api/auth/status', { cache: 'no-store' })).json();
+            if (!st.enabled || st.logged_in || st.paired) return;
+            if (code) claimPairing(code); else showPairing();
+        } catch (e) { /* offline: the buttons will say so */ }
+    })();
+    </script>
+    <script src="/static/rebuild_watch.js" defer></script>
+</body>
+</html>

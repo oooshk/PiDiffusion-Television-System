@@ -1,0 +1,124 @@
+{
+  "id": "us-1990s",
+  "name": "US network affiliate, 1990s",
+  "description": "Talk all day, two hours of comedy in the evening, hour-long dramas after it, and paid programming through the night. The breaks are longer and come more often.",
+  "era": {
+    "country": "US",
+    "years": "1990-1999",
+    "channel_type": "commercial_affiliate"
+  },
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "overnight",
+      "time_range": "01:00-06:00",
+      "tags": ["film", "drama"]
+    },
+    {
+      "name": "morning",
+      "time_range": "06:00-09:00",
+      "tags": ["news"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "09:00-15:00",
+      "tags": ["chat-show", "soap", "quiz"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "15:00-17:00",
+      "tags": ["cartoon", "kids"]
+    },
+    {
+      "name": "news",
+      "time_range": "17:00-19:00",
+      "tags": ["local_news", "national_news"]
+    },
+    {
+      "name": "access",
+      "time_range": "19:00-20:00",
+      "tags": ["quiz", "comedy"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "20:00-23:00",
+      "tags": ["comedy", "drama", "sci-fi"]
+    },
+    {
+      "name": "late_night",
+      "time_range": "23:00-01:00",
+      "tags": ["chat-show", "comedy"]
+    },
+    {
+      "name": "kids_saturday_morning",
+      "time_range": "07:00-12:00",
+      "day": "saturday",
+      "tags": ["kids", "cartoon"]
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "19:00",
+      "tag": "comedy",
+      "note": "Comedy repeats before prime time."
+    },
+    {
+      "days": ["saturday"],
+      "time": "07:00",
+      "tag": "cartoon",
+      "note": "Saturday-morning cartoons."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "us_network_affiliate",
+    "minutes_per_hour": 13.0,
+    "peak_minutes_per_hour": 12.0,
+    "internal_breaks_per_hour": 6,
+    "break_target_seconds": 130,
+    "break_min_seconds": 60,
+    "break_max_seconds": 180,
+    "spot_seconds_typical": [15, 30],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 8,
+    "min_part_minutes": 6
+  },
+  "content_mix": {
+    "film_ratio": 0.18,
+    "programme_ratio": 0.82,
+    "genre_distribution": {
+      "comedy": 0.3,
+      "drama": 0.2,
+      "chat-show": 0.1,
+      "sci-fi": 0.08,
+      "cartoon": 0.12,
+      "quiz": 0.06,
+      "soap": 0.08,
+      "crime": 0.06
+    },
+    "film_genre_distribution": {
+      "action": 0.3,
+      "comedy": 0.3,
+      "thriller": 0.2,
+      "romance": 0.1,
+      "drama": 0.1
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["No national limit on advertising applied by then; thirteen minutes an hour is this preset's choice.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

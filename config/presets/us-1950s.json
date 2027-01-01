@@ -1,0 +1,121 @@
+{
+  "id": "us-1950s",
+  "name": "US network affiliate, 1950s",
+  "description": "American television in its first full decade: black and white, on from breakfast to midnight, with a sponsor's name on half of it. Westerns, live drama, variety and quiz shows, and the flag at sign-off.",
+  "era": {
+    "country": "US",
+    "years": "1950-1959",
+    "channel_type": "commercial_affiliate"
+  },
+  "broadcast_day": {
+    "start": "07:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "mono_525",
+  "dayparts": [
+    {
+      "name": "morning",
+      "time_range": "07:00-10:00",
+      "tags": ["news", "variety"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "10:00-16:00",
+      "tags": ["quiz", "soap"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "16:00-18:00",
+      "tags": ["kids", "western"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:00-19:00",
+      "tags": ["local_news", "national_news"]
+    },
+    {
+      "name": "access",
+      "time_range": "19:00-20:00",
+      "tags": ["quiz", "western"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "20:00-23:00",
+      "tags": ["variety", "drama", "comedy", "western"]
+    },
+    {
+      "name": "late_night",
+      "time_range": "23:00-24:00",
+      "tags": ["film"]
+    },
+    {
+      "name": "kids_saturday_morning",
+      "time_range": "08:00-12:00",
+      "day": "saturday",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "00:00-07:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["saturday"],
+      "time": "08:00",
+      "tag": "kids",
+      "note": "Saturday-morning children's shows."
+    },
+    {
+      "days": ["sunday"],
+      "time": "20:00",
+      "tag": "variety",
+      "note": "The Sunday-night variety hour."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "us_nab",
+    "minutes_per_hour": 7.0,
+    "peak_minutes_per_hour": 6.0,
+    "internal_breaks_per_hour": 4,
+    "break_target_seconds": 75,
+    "break_min_seconds": 50,
+    "break_max_seconds": 120,
+    "spot_seconds_typical": [20, 60],
+    "min_adverts_per_break": 1,
+    "max_adverts_per_break": 4,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.12,
+    "programme_ratio": 0.88,
+    "genre_distribution": {
+      "variety": 0.18,
+      "comedy": 0.18,
+      "western": 0.16,
+      "quiz": 0.14,
+      "drama": 0.16,
+      "soap": 0.08,
+      "kids": 0.1
+    },
+    "film_genre_distribution": {
+      "western": 0.4,
+      "comedy": 0.3,
+      "drama": 0.3
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["The broadcasters' own Television Code, from 1952, limited the advertising in an hour. The seven minutes here is this preset's choice, with one or two long spots to a break as sponsors liked.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

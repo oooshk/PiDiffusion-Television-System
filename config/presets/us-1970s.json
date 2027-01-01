@@ -1,0 +1,130 @@
+{
+  "id": "us-1970s",
+  "name": "US network affiliate, 1970s",
+  "description": "Detectives, variety specials and comedies with something to say, wrapped in the local news, with a talk show to end the night before the station signs off.",
+  "era": {
+    "country": "US",
+    "years": "1970-1979",
+    "channel_type": "commercial_affiliate"
+  },
+  "broadcast_day": {
+    "start": "06:00",
+    "end": "02:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "us_set",
+  "dayparts": [
+    {
+      "name": "morning",
+      "time_range": "06:00-09:00",
+      "tags": ["news", "kids"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "09:00-16:00",
+      "tags": ["quiz", "soap", "chat-show"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "16:00-18:00",
+      "tags": ["comedy", "cartoon"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:00-19:00",
+      "tags": ["local_news", "national_news"]
+    },
+    {
+      "name": "access",
+      "time_range": "19:00-20:00",
+      "tags": ["quiz", "variety"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "20:00-23:00",
+      "tags": ["crime", "comedy", "drama", "variety"]
+    },
+    {
+      "name": "late_night",
+      "time_range": "23:00-02:00",
+      "tags": ["chat-show", "film"]
+    },
+    {
+      "name": "kids_saturday_morning",
+      "time_range": "08:00-12:00",
+      "day": "saturday",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "02:00-06:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "19:00",
+      "tag": "quiz",
+      "note": "The hour before prime time."
+    },
+    {
+      "days": ["saturday"],
+      "time": "08:00",
+      "tag": "cartoon",
+      "note": "Saturday-morning cartoons."
+    },
+    {
+      "days": ["sunday"],
+      "time": "21:00",
+      "tag": "film",
+      "note": "The Sunday-night movie."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "us_nab",
+    "minutes_per_hour": 9.5,
+    "peak_minutes_per_hour": 9.5,
+    "internal_breaks_per_hour": 5,
+    "break_target_seconds": 100,
+    "break_min_seconds": 60,
+    "break_max_seconds": 150,
+    "spot_seconds_typical": [30, 60],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 5,
+    "min_part_minutes": 7
+  },
+  "content_mix": {
+    "film_ratio": 0.2,
+    "programme_ratio": 0.8,
+    "genre_distribution": {
+      "comedy": 0.24,
+      "crime": 0.16,
+      "drama": 0.16,
+      "variety": 0.1,
+      "quiz": 0.08,
+      "soap": 0.08,
+      "chat-show": 0.08,
+      "cartoon": 0.1
+    },
+    "film_genre_distribution": {
+      "action": 0.25,
+      "drama": 0.25,
+      "comedy": 0.25,
+      "western": 0.1,
+      "thriller": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["The broadcasters' code allowed nine and a half minutes of advertising an hour in prime time, and it was given up in 1982.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

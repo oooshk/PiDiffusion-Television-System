@@ -1,0 +1,40 @@
+# Retro TV Station — systemd unit.
+# Copy to /etc/systemd/system/tvstation.service, adjust User + paths for your
+# install, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tvstation
+[Unit]
+Description=Retro TV Station playout
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/retro-tv-station
+ExecStart=/home/pi/retro-tv-station/venv/bin/python3 -u app.py
+Restart=always
+RestartSec=10
+# HDMI output (mpv --vo=drm) needs access to the video devices; the pi user is
+# already in the video/render groups. Log to the app's own logs dir.
+StandardOutput=append:/home/pi/retro-tv-station/logs/tvstation.log
+StandardError=append:/home/pi/retro-tv-station/logs/tvstation.log
+# The app binds port 80 (app.py's app.run(port=80)) — a privileged port an
+# unprivileged user normally can't bind. This grants JUST this service's
+# process tree the one capability needed for that, rather than making the
+# whole app run as root or granting the capability to the system-wide
+# python3 binary (setcap would do that, since venv/bin/python3 is only a
+# symlink to /usr/bin/python3 — broader than intended).
+# CAP_NET_ADMIN is for cec_remote.py's HDMI-CEC listener (cec-ctl --monitor
+# needs it to see incoming remote-control key presses on the CEC bus).
+# CAP_SETUID/CAP_SETGID are here so `sudo` works from inside the service.
+# Without them the Reconnect NAS and Reboot buttons fail with "sudo: unable to
+# change to root gid: Operation not permitted" — sudo cannot switch user, so
+# the privileged wrapper never runs. The buttons appear to work, because the
+# share they check is usually still mounted; the repair silently does nothing.
+# What those capabilities let the service do is still bounded by sudoers,
+# which permits only the four named wrapper scripts.
+AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_SETUID CAP_SETGID
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+# Retro TV Station — network stream (stream_engine.py).
+# A separate service from tvstation.service on purpose: the stream can crash,
+# restart or be switched off without the television noticing.
+#
+# Copy to /etc/systemd/system/tvstream.service, adjust User + paths if your
+# install differs, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tvstream
+# Logs: journalctl -u tvstream -f
+#
+# It runs all the time. Whether it is actually STREAMING is the switch in the
+# web UI (config/stream_config.json "enabled"); while off it uses no CPU.
+[Unit]
+Description=Retro TV Station network stream
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+# video: capture sticks (/dev/video*) and the display. audio: ALSA capture.
+SupplementaryGroups=video audio
+WorkingDirectory=/home/pi/retro-tv-station
+ExecStart=/home/pi/retro-tv-station/venv/bin/python3 -u stream_engine.py
+Restart=always
+RestartSec=5
+# The television always wins: the stream runs at low priority and is held to a
+# small share of the CPU when the box is busy. (stream_engine.py also pins
+# itself to the cores in cpu_cores.)
+Nice=10
+CPUWeight=20
+# ONLY for "capture": "kms". Reading the screen back from the display needs
+# CAP_SYS_ADMIN (ffmpeg's kmsgrab). Leave commented out for "test" and
+# "hdmi_capture", which need nothing special.
+#AmbientCapabilities=CAP_SYS_ADMIN
+
+[Install]
+WantedBy=multi-user.target

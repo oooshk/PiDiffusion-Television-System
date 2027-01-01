@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the launcher icon to get at the address screen. Without this
+     the only way in is the error screen, which you cannot reach while the
+     handset is loading fine — so changing a working address would be
+     impossible. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_settings"
+        android:shortcutLongLabel="@string/setup_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="org.retrotvstation.remote"
+            android:targetClass="org.retrotvstation.remote.SetupActivity" />
+    </shortcut>
+</shortcuts>

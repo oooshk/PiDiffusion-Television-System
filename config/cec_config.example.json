@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "device": "/dev/cec1",
+  "key_map": {
+    "sub-picture": "toggle_subtitles",
+    "electronic-program-guide": "show_teletext",
+    "f2-red": "return_to_schedule"
+  }
+}

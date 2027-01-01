@@ -1,0 +1,8 @@
+{
+  "provider": "kokoro",
+  "voice": "bm_lewis",
+  "speaking_rate": 1,
+  "overlay_enabled": true,
+  "overlay_duck_db": -18,
+  "custom_clips": {}
+}

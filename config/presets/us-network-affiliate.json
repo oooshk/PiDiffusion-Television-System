@@ -1,0 +1,128 @@
+{
+  "id": "us-network-affiliate",
+  "name": "US network affiliate, 1980s",
+  "description": "A network-affiliated station in the United States through the 1980s: around the clock with no sign-off, roughly double the British advertising load in breaks every eight minutes or so, local news wrapped around the network's evening bulletin, a syndicated access hour before prime, cartoons all Saturday morning, and chat after the late local news.",
+  "era": {
+    "country": "US",
+    "years": "1980-1989",
+    "channel_type": "commercial_affiliate"
+  },
+
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+
+  "dayparts": [
+    { "name": "overnight",         "time_range": "01:00-06:00", "tags": ["film", "drama", "news"] },
+    { "name": "early_local_news",  "time_range": "06:00-07:00", "tags": ["local_news"] },
+    { "name": "network_morning",   "time_range": "07:00-09:00", "tags": ["national_news", "news"] },
+    { "name": "morning_talk",      "time_range": "09:00-12:00", "tags": ["chat-show", "quiz"] },
+    { "name": "midday_news",       "time_range": "12:00-12:30", "tags": ["local_news"] },
+    { "name": "daytime_serials",   "time_range": "12:30-16:00", "tags": ["soap"] },
+    { "name": "afternoon",         "time_range": "16:00-17:00", "tags": ["chat-show", "kids"] },
+    { "name": "early_evening_news", "time_range": "17:00-18:30", "tags": ["local_news"] },
+    { "name": "network_news",      "time_range": "18:30-19:00", "tags": ["national_news"] },
+    { "name": "access",            "time_range": "19:00-20:00", "tags": ["quiz", "variety"] },
+    { "name": "prime_time",        "time_range": "20:00-23:00", "tags": ["drama", "comedy", "film"] },
+    { "name": "late_local_news",   "time_range": "23:00-23:30", "tags": ["local_news"] },
+    { "name": "late_night",        "time_range": "23:30-01:00", "tags": ["chat-show", "comedy"] },
+    { "name": "kids_saturday_morning", "time_range": "08:00-12:00", "day": "saturday",
+      "tags": ["kids", "cartoon"] },
+    { "name": "weekend_sport",     "time_range": "13:00-18:00", "day": "sunday",
+      "tags": ["sport"] }
+  ],
+
+  "lineup": [
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "06:00", "tag": "local_news",
+      "note": "Local morning news, handed off to the network's morning show at seven." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "12:00", "tag": "local_news",
+      "note": "Midday local bulletin." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "17:00", "tag": "local_news",
+      "note": "The early local news block — an hour or ninety minutes, and the station's own biggest revenue earner." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:30", "tag": "national_news",
+      "note": "The network's half-hour evening bulletin, fed to every affiliate at the same time." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "19:00", "tag": "quiz",
+      "note": "The access hour. The FCC reserved 19:00-20:00 for something other than network programming, and syndicated game shows filled it." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "23:00", "tag": "local_news",
+      "note": "Late local news, half an hour, immediately after prime." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "23:30", "tag": "chat-show",
+      "note": "Network late-night chat — the anchor of the overnight, with a second, stranger one behind it at half past midnight." },
+    { "days": ["saturday"], "time": "08:00", "tag": "cartoon",
+      "note": "Saturday-morning cartoons, four solid hours of them." },
+    { "days": ["sunday"], "time": "13:00", "tag": "sport",
+      "note": "Sunday afternoon live sport." },
+    { "days": ["sunday"], "time": "20:00", "tag": "film",
+      "note": "The Sunday night movie — every network ran one." }
+  ],
+
+  "advertising": {
+    "enabled": true,
+    "model": "us_network_affiliate",
+    "minutes_per_hour": 10.0,
+    "peak_minutes_per_hour": 9.5,
+    "internal_breaks_per_hour": 6,
+    "break_target_seconds": 100,
+    "break_min_seconds": 60,
+    "break_max_seconds": 150,
+    "spot_seconds_typical": [30, 60],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 6
+  },
+
+  "content_mix": {
+    "film_ratio": 0.22,
+    "programme_ratio": 0.78,
+    "genre_distribution": {
+      "drama": 0.18,
+      "comedy": 0.18,
+      "soap": 0.12,
+      "chat-show": 0.10,
+      "news": 0.10,
+      "local_news": 0.08,
+      "kids": 0.08,
+      "cartoon": 0.06,
+      "quiz": 0.06,
+      "sport": 0.04
+    },
+    "film_genre_distribution": {
+      "action": 0.25,
+      "comedy": 0.20,
+      "drama": 0.20,
+      "thriller": 0.15,
+      "western": 0.10,
+      "romance": 0.10
+    }
+  },
+
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+
+  "notes": [
+    "Roughly double the British advertising load, and that is the single biggest structural difference. The NAB Television Code allowed a network affiliate about 9.5 minutes of non-programme material per hour in prime time and up to 16 in daytime — note that prime carried LESS than daytime, the opposite of the British peak-time allowance. The Code was struck down on antitrust grounds in 1982 and loads crept upward for the rest of the decade with nothing formal to replace it. Ten minutes an hour is a fair working figure for the middle of the decade.",
+    "Breaks every eight minutes or so, and the arithmetic is deliberate: six in-programme breaks an hour at 100 seconds each is ten minutes of commercials, with a junction roughly every eight and a half minutes. At 30 seconds a spot that is three or four commercials a break, which is why a US break feels rapid where a British one at two and a half minutes with two or three spots feels stately. This also fixes act structure — a 30-minute sitcom is two acts and a tag, a 60-minute drama four or five acts.",
+    "No closedown. Some affiliates still signed off around two in the morning at the start of the decade, but by the middle of it the overnight was filled — old movies, off-network reruns, wire-service news, and eventually paid programming — and the sign-off with the anthem was a memory. This preset runs continuously.",
+    "Station identification is a real part of the hour that this schema cannot carry. The FCC required an identification announcement hourly, as near the top of the hour as a natural break allowed; in practice affiliates dropped an ID into every half-hour junction, because that is where the programme boundaries were. There is no field here for junction furniture, so this exists only as a note. Set it up in the station's own junction configuration.",
+    "The access hour at 19:00 is not decoration. The Prime Time Access Rule barred affiliates in the largest markets from carrying network programming in that hour, which is why syndicated game shows and light magazines owned it, and why US prime time starts at eight rather than seven. Prime is 20:00-23:00 in Eastern and Pacific time and an hour earlier in Central and Mountain; this preset uses the Eastern shape.",
+    "Saturday morning was a genuine four-hour block of animation, 08:00 to 12:00, and it was the most valuable children's inventory of the year. It was already being eroded by first-run syndication by the end of the decade and was effectively finished after the 1990 Children's Television Act.",
+    "No teletext, and this is not an oversight. US captioning used line 21 of the vertical blanking interval rather than a teletext page — a completely different system with no page numbers to dial, so the 888 convention has no equivalent. The network teletext trials of 1983 went nowhere. If your subtitle page number is configurable, this preset is the case that proves it needs to be allowed to be absent entirely.",
+    "Simplifications. Daytime is modelled as one continuous serial block from 12:30 to 16:00, which is close to right for a network affiliate but ignores the local variations every station made. The 16:00-17:00 hour is given as talk with a children's fallback because affiliates split between syndicated talk and an after-school cartoon block depending on market. Sports are placed on Sunday afternoon only, though Saturday afternoons carried them too, and the schedule bent completely around them in the autumn."
+  ]
+}

@@ -1,0 +1,184 @@
+# 5. Junctions and continuity
+
+The joins between programmes: idents, cards and the announcer. This is most of what
+makes it feel like a channel and not a playlist.
+
+## What a junction is
+
+What fills the gap between one programme and the next. A typical one:
+
+> fade → adverts → coming-up card → on tomorrow → clock or ident, with the
+> announcer
+
+There are two kinds:
+
+- **Between programmes**: carries the ident and "coming up next".
+- **Inside a programme**: an advert break. No ident, because you are coming back to
+  the same programme.
+
+Every piece is optional. If one isn't ready in time it is left out, so a busy moment
+makes a shorter junction and never a stall. If junctions look sparse, the box is
+short of time to prepare: longer programmes and fewer very short slots help.
+
+## Sequences
+
+**Presentation › Junctions** lists what plays between programmes, grouped by when:
+the start of the day, between programmes, in the middle of one, and at closedown.
+Each item is a *sequence*: a list of steps.
+
+Press **Edit** to change one, **▶ Play** to see it on the television now, or **Copy**
+to start a new one from it. **+ New sequence**, or **+ Add one** beside a time of day,
+makes another. A window opens with four pages, to take in order or jump between. Save
+is on every page once the sequence exists.
+
+![Changing what plays between programmes](../../static/help/junctions.jpg)
+
+**🎬 What plays.** Press **+ Add a step**, choose one and set it up. The arrows move a
+step up or down.
+
+| Kind of step | For example |
+|---|---|
+| Cards | Any card from the Producer, one exact card or a random pick |
+| Promos | Now & next, coming up later, on tomorrow |
+| Breaks | An advert break, "End of Part 1", "Part 2" |
+| Idents and clock | An ident, a promo, the clock |
+| Whole pictures | Test card, teletext page, start-up caption, snow or a black screen |
+| From the library | A programme, film, advert or bumper |
+| Other sequences | A saved sequence as one step of a bigger one |
+
+Each step can have a length, and says what the announcer does: nothing, the station's
+own line, or one you write. Tick **Only if there is room** for a step to
+leave out when time is short.
+
+**🕘 When it plays.** Tick any of the four times of day. One at the **start of the day**
+replaces the built-in caption and clock.
+
+You can limit it to certain days, hours, or programmes with a tag or a word in the
+title. If two sequences fit, the more exact one wins. With no times ticked it plays
+only when you run it.
+
+**🎵 Music.** One track under the whole run, if you like.
+
+**💾 Name and save.** Shows the whole sequence to check before you keep it. Closing the
+window without saving asks first.
+
+If you move or delete a file that a step uses, that step produces nothing, so check
+your sequences after tidying the library.
+
+## The announcer
+
+**Presentation › Announcer.**
+
+### Voice
+
+![Choosing the announcer's voice](../../static/help/announcer.jpg)
+
+| Setting | What it does |
+|---|---|
+| **Provider** | Kokoro sounds most natural, Piper is faster, both on this box. Google and Azure need accounts |
+| **Voice** and **Speaking rate** | Who, and how fast. **▶ Test** plays it to you, not on air. During a big film it asks first, as making speech can make the picture jump |
+| **Play voice-overs over the ident** | On: over the pictures. Off: on a card of their own |
+| **Background ducking** | How far the music drops while someone is speaking |
+| **Drop a late announcer line** | Better a silent ident than one looping while the line is made |
+
+Two more under **Advanced** say how long a junction may wait for a line, and how far
+the last ident may overrun so the announcer can finish.
+
+### How each announcer sounds
+
+Every announcer on the channel, the main one and those in the rota, keeps their own.
+Pick a **Manner** to start from (Chirpy, Silly, Squeaky, Gentle giant, Big hall) or move
+the bars:
+
+| Bar | What it does |
+|---|---|
+| **Pitch** | Higher or lower, at the same pace |
+| **Jumpiness** | How far the voice leaps up and down from word to word |
+| **Echo** | From a small room to a big hall |
+
+**▶ Test** beside each one plays them in the page, saved or not. It needs no television.
+Lines already made in the old manner are made again as they are needed. Only the voices
+made on this box, Kokoro and Piper, can be changed. The ready-made station Whizzbang
+comes with a silly one.
+
+### Presenter shift rota
+
+Different voices at different times: a breakfast presenter, then daytime, then
+evening. Outside every shift the main voice is used.
+
+### Prepared in advance
+
+A line can take most of a minute to make on a Raspberry Pi.
+
+- **Record the announcer overnight** makes all of tomorrow's lines during closedown.
+- **Build the forecast from recordings** records the weather words once, then
+  assembles each forecast from them.
+
+How often lines were ready is under [On Air › Voice-over
+lines](09-live-control.md#voice-over-lines).
+
+### AI-written scripts
+
+Normally lines come from a large set of written phrasings. You can have a language
+model on your own network write fresh ones, using Ollama or anything that speaks the
+OpenAI style. Each channel can have its own writer, with instructions about tone, and
+a second one is shared by all as a stand-in.
+
+Lines are checked before use: one that names another channel or wanders off is thrown
+away. If the server is slow or off, the written phrasings are used. Nothing depends
+on it.
+
+**Ask first** chooses which writer a channel tries before the others.
+
+### AI on this machine
+
+**Presentation › Announcer › AI on this machine** runs a small model on the same computer
+as the station, so you don't need another. The page says whether yours is up to it:
+
+| Machine | Advice |
+|---|---|
+| Raspberry Pi 4 or earlier, or less than 6 GB of memory | **Not advised.** It has all it can do with the picture, the voices and the news. Put the writer on another computer |
+| Raspberry Pi 5 with 8 GB, or a small PC | Fine for announcements. News stories will be slow |
+| A PC with 12 GB or more and six cores | Yes |
+
+You can go ahead on a small machine, but you are asked first.
+
+1. Press **Download** beside a model. The recommended one is 1.3 GB. It can be stopped, and
+   carries on from there.
+2. Turn on **Write on this machine**. Channels with no writer use it from then on. Those
+   that have one keep it, and turn to this one only if theirs can't help.
+3. Press **Try it** to hear what it would write.
+
+**Use this one** changes to another model and **Remove** deletes it. Turning it off leaves
+the models there, using nothing. For a model that isn't listed, open **Another model, from
+Hugging Face** and paste the address of a single `.gguf` file; its name and size are shown
+before anything is fetched.
+
+It works at the lowest priority, answers this machine only, and gives its memory back after
+a quarter of an hour with nothing to do. If it stops by itself, the reason is in
+`logs/local_writer.log`: most often the model is too big.
+
+## Trailers
+
+**Presentation › Trailers** makes the evening's own trailers: "Later on this evening,
+at nine o'clock…" over clips from the programmes, ending on the line-up.
+
+| Setting | What it does |
+|---|---|
+| **Look** | A style of the time, or a mixture |
+| **Voice** | For trailers only. Otherwise whoever is on the rota |
+| **How many each evening**, and **programmes in each** | Trailers are at least an hour apart, so a quiet evening may have fewer |
+| **Longest length** and **shown between** | How long, and which hours |
+
+They are made overnight, ten to twenty minutes each. One that no longer matches the
+schedule is never shown, and clips keep to the watershed for the time the trailer
+airs. Under **Today and tomorrow** you can watch each finished one, or press **Make
+the missing ones now**.
+
+Saving also changes the days already built. Having fewer always works at once; a
+break with no room for a new one keeps its adverts until that day is built again.
+
+---
+
+Previous: [The schedule](04-schedule.md) ·
+Next: [Adverts and breaks](06-adverts-breaks.md)

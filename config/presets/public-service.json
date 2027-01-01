@@ -1,0 +1,112 @@
+{
+  "id": "public-service",
+  "name": "Public service (no adverts)",
+  "description": "A licence-funded public-service channel of roughly mid-1980s shape: a broadcast day built around fixed national bulletins and a regional opt-out, children's television in the late afternoon, and a formal closedown — with no spot advertising anywhere in it. Junction furniture survives; only the commercials go.",
+  "era": {
+    "country": "GB",
+    "years": "1980-1989",
+    "channel_type": "public_service"
+  },
+
+  "broadcast_day": {
+    "start": "06:30",
+    "end": "00:30",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": { "start": "06:00", "end": "00:45" },
+      "sunday":   { "start": "09:00", "end": "00:15" }
+    }
+  },
+
+  "dayparts": [
+    { "name": "breakfast",       "time_range": "06:30-09:00", "tags": ["news"] },
+    { "name": "schools_daytime", "time_range": "09:00-12:00", "tags": ["documentary", "kids"] },
+    { "name": "lunchtime",       "time_range": "12:00-14:00", "tags": ["news", "local_news"] },
+    { "name": "afternoon",       "time_range": "14:00-15:50", "tags": ["sport", "documentary"] },
+    { "name": "childrens",       "time_range": "15:50-17:35", "tags": ["kids", "cartoon"] },
+    { "name": "early_evening_news", "time_range": "17:35-18:35", "tags": ["national_news", "local_news"] },
+    { "name": "early_peak",      "time_range": "18:35-19:30", "tags": ["quiz", "variety"] },
+    { "name": "peak",            "time_range": "19:30-21:00", "tags": ["soap", "comedy", "drama"] },
+    { "name": "nine_oclock_news", "time_range": "21:00-21:30", "tags": ["national_news"] },
+    { "name": "late_evening",    "time_range": "21:30-23:00", "tags": ["drama", "documentary", "nature"] },
+    { "name": "late_night",      "time_range": "23:00-00:30", "tags": ["film", "chat-show", "music"] },
+    { "name": "kids_saturday_morning", "time_range": "06:00-12:00", "day": "saturday",
+      "tags": ["kids", "cartoon"] },
+    { "name": "closedown",       "time_range": "00:30-06:30", "tags": [] }
+  ],
+
+  "lineup": [
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:00", "tag": "national_news",
+      "note": "Early-evening national bulletin." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:30", "tag": "local_news",
+      "note": "Regional opt-out immediately after the national bulletin — the public-service mirror of commercial TV's regional magazine, but half an hour later and half as long." },
+    { "days": ["tuesday", "thursday"],
+      "time": "19:30", "tag": "soap",
+      "note": "Twice-weekly continuing drama in early peak, with a weekend omnibus." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "21:00", "tag": "national_news",
+      "note": "The main evening bulletin at nine — the fixed point the whole evening is cut around, exactly as News at Ten was on the commercial side." },
+    { "days": ["saturday"], "time": "06:00", "tag": "kids",
+      "note": "Saturday-morning children's block." },
+    { "days": ["sunday"], "time": "20:00", "tag": "drama",
+      "note": "Sunday-night drama or classic serial." }
+  ],
+
+  "advertising": {
+    "enabled": false,
+    "model": "licence_fee",
+    "minutes_per_hour": 0.0,
+    "peak_minutes_per_hour": 0.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 0,
+    "break_min_seconds": 0,
+    "break_max_seconds": 0,
+    "spot_seconds_typical": [],
+    "min_adverts_per_break": 0,
+    "max_adverts_per_break": 0,
+    "min_part_minutes": 0
+  },
+
+  "content_mix": {
+    "film_ratio": 0.20,
+    "programme_ratio": 0.80,
+    "genre_distribution": {
+      "drama": 0.20,
+      "comedy": 0.16,
+      "documentary": 0.14,
+      "kids": 0.13,
+      "news": 0.12,
+      "quiz": 0.08,
+      "nature": 0.06,
+      "sport": 0.06,
+      "music": 0.05
+    },
+    "film_genre_distribution": {
+      "drama": 0.30,
+      "comedy": 0.25,
+      "history": 0.20,
+      "adventure": 0.15,
+      "thriller": 0.10
+    }
+  },
+
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "news",
+    "look": "bulletin"
+  },
+
+  "notes": [
+    "No spot advertising at all — that is the whole point of this preset. A licence-funded channel books no commercials, carries no centre breaks, and never splits a programme into parts. Everything else about a junction survives: idents, the clock, the continuity announcement over the caption, trails between programmes, and the closedown sequence at the end of the night. Turning advertising off removes the commercials, not the continuity.",
+    "The absence of a break also changes programme shape, not just the schedule. Without a centre break there is no act structure to write to, which is why public-service drama and comedy of this period runs to odd lengths — 28, 35, 50 minutes — where the commercial equivalent is cut to fit a 30- or 60-minute slot with the breaks taken out.",
+    "888 is the UK subtitle page on both sides of the fence; the convention started with teletext subtitle trials around 1979-80 and was still in use decades later. Ceefax began in 1974 as the licence-funded counterpart to the commercial teletext service.",
+    "This is a public-service shape rather than a reconstruction of any particular year. It leans on the mid-1980s: breakfast television began in January 1983 (which is why the day starts at 06:30 — before that the day opened around 09:00 with schools and Open University output), full daytime television arrived in October 1986, the main evening bulletin sat at nine from 1970, and the early-evening bulletin took its six o'clock slot in 1984.",
+    "The trail is the honest gap here. On a commercial channel the promotion of tomorrow's programmes is inventory; on this one it is the only thing filling a junction, and there is no field in this schema to say how much of it there should be. Trails and continuity are left entirely to the station's own junction settings."
+  ]
+}

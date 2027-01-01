@@ -1,0 +1,194 @@
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+ENV/
+env/
+
+# ---------------------------------------------------------------------------
+# Editor / OS
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Claude Code / agent session data & worktrees
+.claude/
+
+# ---------------------------------------------------------------------------
+# Runtime & generated output (regenerated on demand — never commit).
+# NB: git does not support inline comments in .gitignore — keep patterns bare.
+# ---------------------------------------------------------------------------
+logs/
+*.log
+*.pid
+# normalized HLS assets + duration/codec probe caches
+cache/
+# live HLS segments served to players
+hls_live/
+# legacy HLS output dir
+hls_stream/
+# background-radio HLS output
+radio-hls/
+# generated overlays, custom branding cards, user logo
+graphics/
+# generated library thumbnails
+thumbnails/
+# Original .srt files kept by subtitle_sync before it re-times them.
+subtitle_backups/
+# downloaded TTS voice models (large binaries)
+tts_models/
+/ai/
+/config/local_writer.json
+# the announcer's pre-recorded weather vocabulary — hours of synthesis per
+# voice and specific to THIS station's announcers, towns and speaking rate.
+# Deliberately outside cache/ so nothing sweeps it (see weather_fragments.py);
+# equally deliberately not in git.
+tts_fragments/
+# per-file library metadata (specific to YOUR media library)
+metadata/
+
+# Settings exports from scripts/settings_backup.sh. These contain the live
+# config — real mount paths, locations, server details — i.e. precisely what
+# the config/*.json rule below keeps out of git. Committing one would undo
+# that in a single step.
+backups/
+*.tar.gz
+
+# Timestamped copies the live-server deploy takes before overwriting a file.
+# Local safety nets, not history — git already has that.
+*.predeploy-*
+*.bak_*
+# Same thing with a hyphen, and the whole-tree copy a deploy takes beside it
+# (.deploy-bak-20261116/, 4.3MB). Both sat in `git status` for a week looking
+# like work nobody had committed yet.
+*.bak-*
+.deploy-bak-*
+# Same idea, taken by hand before a risky change (a schedule rebuild, an
+# advert-rules edit) so there's something to roll back to.
+*.prerebuild-*
+*.backup-*
+# The app writes its own rollback copies beside a config before rewriting it,
+# tagged with whatever the change was: .prepreset-, .preweek-, .prelineup-,
+# .prephase1-, .preaudiodelay- and so on. Naming a new tag must not be enough
+# to leak a live config into git, so match the SHAPE (anything after .json)
+# rather than chasing each tag as it is invented.
+config/*.json.*
+
+# Fonts: licensed faces (the station's own, Courier) are NOT bundled — drop
+# them in yourself, see fonts/README.md. The SIL Open Font Licence families
+# below ARE bundled, with their licences, so every install draws the guide and
+# templates identically (2026-12-13). Add a family here only if it is OFL.
+fonts/*
+!fonts/README.md
+!fonts/licences/
+!fonts/Barlow-*.ttf
+!fonts/BarlowSemiCondensed-*.ttf
+!fonts/FiraSans-*.ttf
+!fonts/FiraSansCondensed-*.ttf
+!fonts/TitilliumWeb-*.ttf
+!fonts/BebasNeue-*.ttf
+!fonts/VT323-*.ttf
+!fonts/PressStart2P-*.ttf
+!fonts/Righteous-*.ttf
+!fonts/RussoOne-*.ttf
+!fonts/ShareTechMono-*.ttf
+
+# ---------------------------------------------------------------------------
+# Local configuration (your settings & schedule — seeded from *.example.json
+# on first run by app.py's _bootstrap_configs). The example templates ARE
+# committed; your live configs are not.
+# ---------------------------------------------------------------------------
+config/*.json
+!config/*.example.json
+# Per-channel config (config/channels/<id>/schedule.json and anything else a
+# channel overrides — see channels.py). The rule above only matches ONE level,
+# so without this a second channel's real schedule lands in git the first time
+# anyone runs `git add -A`. Confirmed the hard way on 2026-08-09.
+config/channels/
+# Teletext pages somebody has written, and where they used to be kept.
+config/teletext_pages/
+teletext/pages/
+teletext/templates/*
+!teletext/templates/plain.json
+!teletext/templates/standard.json
+teletext/graphics/*.json
+teletext/quiz.json
+# Dated schedule archive for catch-up (schedule_history.py) — a real listing
+# per channel per day, same reason as the rule above and the same one-level
+# blind spot in `config/*.json`.
+config/history/
+# The tape library (vcr.py) — timers and tapes, which name real files on the
+# operator's own NAS. Third instance of the same one-level blind spot in
+# `config/*.json`; if you add another directory under config/, add it here.
+config/vcr/
+local_config.json
+
+# ---------------------------------------------------------------------------
+# Media (large — keep your library outside the repo)
+# ---------------------------------------------------------------------------
+media/
+downloads/
+*.mp4
+*.mkv
+# ...but these come with the station: PDNN's and PDSN's titles, ready made (newsroom/studio.py)
+!branding/pdnn/ready/news/*.mkv
+!branding/pdsn/ready/news/*.mkv
+*.avi
+*.mov
+*.flv
+*.m4s
+*.ts
+*.wav
+# the station branding that comes with the code
+!branding/*/ready/*.mp4
+!branding/stand_in/*.mp4
+!static/help/demo.mp4
+
+# ---------------------------------------------------------------------------
+# Temporary
+# ---------------------------------------------------------------------------
+.tmp/
+temp/
+*.tmp
+
+# Speech-to-text model weights for subtitle generation (hundreds of MB each,
+# downloaded on demand — see subtitle_queue.find_model).
+models/
+
+# Private operating notes for one installation (kept outside the repository)
+docs/HANDOVER.md
+docs/repair-plan-*.md
+docs/system-actions-setup-nas2.sh
+docs/BACKLOG.md
+docs/proposals/panel-layout-*
+
+# What a test makes when it is run from the wrong folder
+tests/config/
+tests/cache/
+tests/logs/
+
+# speech recognition, put here by hand
+/models/
+/tools/whisper.cpp/
+
+# what install.sh --container was told
+/.container

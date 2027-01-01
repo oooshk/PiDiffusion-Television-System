@@ -1,0 +1,74 @@
+{
+  "id": "baird-1932",
+  "name": "Baird's 30-line television, 1932",
+  "description": "The BBC's first regular television: half an hour late at night, a few nights a week, thirty lines high and one or two people wide. Opened out here to an evening, so there is something to watch.",
+  "era": {
+    "country": "GB",
+    "years": "1932-1935",
+    "channel_type": "public_service"
+  },
+  "broadcast_day": {
+    "start": "20:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "baird",
+  "dayparts": [
+    {
+      "name": "evening",
+      "time_range": "20:00-23:00",
+      "tags": ["variety", "music", "comedy"]
+    },
+    {
+      "name": "thirty_line_half_hour",
+      "time_range": "23:00-24:00",
+      "tags": ["variety", "music"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "00:00-20:00",
+      "tags": []
+    }
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": false,
+    "model": "none",
+    "minutes_per_hour": 0.0,
+    "peak_minutes_per_hour": 0.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 0,
+    "break_min_seconds": 0,
+    "break_max_seconds": 0,
+    "spot_seconds_typical": [],
+    "min_adverts_per_break": 0,
+    "max_adverts_per_break": 0,
+    "min_part_minutes": 0
+  },
+  "content_mix": {
+    "film_ratio": 0.15,
+    "programme_ratio": 0.85,
+    "genre_distribution": {
+      "variety": 0.35,
+      "music": 0.25,
+      "comedy": 0.25,
+      "drama": 0.15
+    },
+    "film_genre_distribution": {
+      "comedy": 0.5,
+      "drama": 0.3,
+      "music": 0.2
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["The first programme of the BBC's 30-line service went out just after 11pm on Monday 22 August 1932, and the last on 11 September 1935. The plan was four half-hours a week.", "The picture was three wide by seven high, so only the middle of a modern programme fits in it. Close-ups of one person work best, as they did then.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

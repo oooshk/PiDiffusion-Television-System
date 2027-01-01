@@ -1,0 +1,113 @@
+{
+  "id": "satellite-1990s",
+  "name": "UK satellite channel, 1990s",
+  "description": "The dish on the wall: on all day and all night, more adverts than the old channels were allowed, American comedies in pairs, repeats in long runs and a film most evenings.",
+  "era": {
+    "country": "GB",
+    "years": "1990-1999",
+    "channel_type": "satellite"
+  },
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "overnight",
+      "time_range": "00:00-06:00",
+      "tags": ["film", "drama"]
+    },
+    {
+      "name": "breakfast",
+      "time_range": "06:00-09:00",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "09:00-15:00",
+      "tags": ["chat-show", "quiz", "soap"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "15:00-17:00",
+      "tags": ["cartoon", "kids"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "17:00-19:00",
+      "tags": ["comedy", "quiz"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "19:00-22:00",
+      "tags": ["comedy", "sci-fi", "drama"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-24:00",
+      "tags": ["film", "horror", "crime"]
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:00",
+      "tag": "comedy",
+      "note": "Back-to-back comedy."
+    },
+    {
+      "days": ["sunday"],
+      "time": "20:00",
+      "tag": "film",
+      "note": "The big Sunday film."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "uk_itc_cable",
+    "minutes_per_hour": 9.0,
+    "peak_minutes_per_hour": 12.0,
+    "internal_breaks_per_hour": 3,
+    "break_target_seconds": 180,
+    "break_min_seconds": 90,
+    "break_max_seconds": 240,
+    "spot_seconds_typical": [30, 40],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 8,
+    "min_part_minutes": 7
+  },
+  "content_mix": {
+    "film_ratio": 0.3,
+    "programme_ratio": 0.7,
+    "genre_distribution": {
+      "comedy": 0.28,
+      "drama": 0.16,
+      "sci-fi": 0.12,
+      "chat-show": 0.1,
+      "cartoon": 0.12,
+      "quiz": 0.08,
+      "crime": 0.08,
+      "documentary": 0.06
+    },
+    "film_genre_distribution": {
+      "action": 0.3,
+      "comedy": 0.25,
+      "horror": 0.15,
+      "thriller": 0.15,
+      "sci-fi": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["Nine minutes of adverts an hour is this preset's own figure for a cable and satellite channel, higher than ITV's seven.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

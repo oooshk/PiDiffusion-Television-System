@@ -1,0 +1,91 @@
+{
+  "id": "classic-repeats",
+  "name": "Classic repeats channel",
+  "description": "The whole channel is the archive: comedies in the morning, serials in the afternoon, and the best of three decades every evening.",
+  "era": {
+    "country": "GB",
+    "years": "any",
+    "channel_type": "archive"
+  },
+  "broadcast_day": {
+    "start": "06:00",
+    "end": "02:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "morning",
+      "time_range": "06:00-12:00",
+      "tags": ["comedy", "quiz"]
+    },
+    {
+      "name": "afternoon",
+      "time_range": "12:00-17:00",
+      "tags": ["soap", "drama"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "17:00-19:00",
+      "tags": ["quiz", "comedy"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "19:00-22:00",
+      "tags": ["comedy", "drama", "variety"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-02:00",
+      "tags": ["drama", "crime", "comedy"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "02:00-06:00",
+      "tags": []
+    }
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": true,
+    "model": "uk_itc_cable",
+    "minutes_per_hour": 8.0,
+    "peak_minutes_per_hour": 9.0,
+    "internal_breaks_per_hour": 2,
+    "break_target_seconds": 150,
+    "break_min_seconds": 90,
+    "break_max_seconds": 210,
+    "spot_seconds_typical": [30, 45],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.12,
+    "programme_ratio": 0.88,
+    "genre_distribution": {
+      "comedy": 0.34,
+      "drama": 0.24,
+      "soap": 0.12,
+      "quiz": 0.12,
+      "variety": 0.08,
+      "crime": 0.1
+    },
+    "film_genre_distribution": {
+      "comedy": 0.5,
+      "drama": 0.25,
+      "war": 0.25
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

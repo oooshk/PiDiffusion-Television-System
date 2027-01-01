@@ -1,0 +1,44 @@
+# Puts the station on a blank computer exactly as the README says, sets it up as the wizard
+# does, and checks that it plays. On a PC and on a 64-bit ARM machine (as a Raspberry Pi is),
+# straight on and in a container.
+name: Fresh install
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['install.sh', 'requirements.txt', 'Dockerfile', '.github/workflows/fresh-install.yml', '.github/fresh_install.py']
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.repository == 'oooshk/PiDiffusion-Television-System'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        how: [here, container]
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.how }} on ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Install, as the README says
+        run: |
+          mkdir -p ~/films && cd ~
+          wget -q https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh
+          if [ "${{ matrix.how }}" = container ]; then bash install.sh --container --media ~/films --yes; else bash install.sh --yes; fi
+      - name: Set it up and watch it
+        run: cd ~/retro-tv-station && python3 .github/fresh_install.py ${{ matrix.how }}
+      - name: Run the installer again
+        if: matrix.how == 'here'
+        run: cd ~ && bash install.sh --yes | tee again.txt && grep -q "Everything is here" again.txt
+      - name: After a restart
+        if: matrix.how == 'here'
+        run: |
+          sudo systemctl restart tvstation && cd ~/retro-tv-station && python3 .github/fresh_install.py again
+          test "$(systemctl is-enabled tvstation)" = enabled
+      - name: The station's own log
+        if: always()
+        run: tail -n 60 ~/retro-tv-station/logs/tvstation.log; grep -c Traceback ~/retro-tv-station/logs/tvstation.log || true; cat ~/retro-tv-station/logs/install.log /tmp/tvstation-mpv.log || true

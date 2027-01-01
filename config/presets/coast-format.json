@@ -1,0 +1,125 @@
+{
+  "id": "coast-format",
+  "name": "Coast: something for everybody",
+  "brand": "channel_coast",
+  "description": "A station for a whole household: children's programmes at breakfast and after school, quizzes at teatime, drama in the evening and a film to finish.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "ready-made"
+  },
+  "broadcast_day": {
+    "start": "06:00",
+    "end": "01:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "breakfast",
+      "time_range": "06:00-09:00",
+      "tags": ["cartoon", "kids"]
+    },
+    {
+      "name": "morning",
+      "time_range": "09:00-12:00",
+      "tags": ["documentary", "nature", "chat-show"]
+    },
+    {
+      "name": "afternoon",
+      "time_range": "12:00-16:00",
+      "tags": ["drama", "soap", "film"]
+    },
+    {
+      "name": "after_school",
+      "time_range": "16:00-17:30",
+      "tags": ["kids", "adventure"]
+    },
+    {
+      "name": "teatime",
+      "time_range": "17:30-19:30",
+      "tags": ["quiz", "comedy"]
+    },
+    {
+      "name": "evening",
+      "time_range": "19:30-22:30",
+      "tags": ["drama", "comedy", "crime"]
+    },
+    {
+      "name": "late",
+      "time_range": "22:30-01:00",
+      "tags": ["film", "thriller"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "01:00-06:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:00",
+      "tag": "quiz",
+      "note": "A quiz at teatime, every weekday."
+    },
+    {
+      "days": ["saturday"],
+      "time": "20:00",
+      "tag": "variety",
+      "note": "Saturday night: a show with everybody in it."
+    },
+    {
+      "days": ["sunday"],
+      "time": "15:00",
+      "tag": "film",
+      "note": "The Sunday afternoon film."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "ready_made_general",
+    "minutes_per_hour": 7.0,
+    "peak_minutes_per_hour": 7.5,
+    "internal_breaks_per_hour": 2,
+    "break_target_seconds": 150,
+    "break_min_seconds": 75,
+    "break_max_seconds": 210,
+    "spot_seconds_typical": [20, 40],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 10
+  },
+  "content_mix": {
+    "film_ratio": 0.25,
+    "programme_ratio": 0.75,
+    "genre_distribution": {
+      "drama": 0.24,
+      "comedy": 0.2,
+      "quiz": 0.12,
+      "documentary": 0.12,
+      "kids": 0.12,
+      "crime": 0.08,
+      "nature": 0.06,
+      "soap": 0.06
+    },
+    "film_genre_distribution": {
+      "comedy": 0.25,
+      "adventure": 0.25,
+      "drama": 0.2,
+      "family": 0.2,
+      "thriller": 0.1
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "seaside",
+    "look": "seaside"
+  },
+  "notes": ["Seven minutes of adverts an hour, two breaks in an hour's programme."]
+}

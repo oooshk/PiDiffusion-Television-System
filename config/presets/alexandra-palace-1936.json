@@ -1,0 +1,81 @@
+{
+  "id": "alexandra-palace-1936",
+  "name": "Alexandra Palace, 1936",
+  "description": "The BBC Television Service before the war: the first high-definition television, on 405 lines, an hour in the afternoon and an hour at night. No adverts, no news of its own, and a good deal of light entertainment.",
+  "era": {
+    "country": "GB",
+    "years": "1936-1939",
+    "channel_type": "public_service"
+  },
+  "broadcast_day": {
+    "start": "15:00",
+    "end": "22:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "mono_405_early",
+  "dayparts": [
+    {
+      "name": "afternoon_hour",
+      "time_range": "15:00-16:00",
+      "tags": ["variety", "documentary"]
+    },
+    {
+      "name": "interval",
+      "time_range": "16:00-21:00",
+      "tags": ["documentary", "film", "music"]
+    },
+    {
+      "name": "evening_hour",
+      "time_range": "21:00-22:00",
+      "tags": ["drama", "variety", "comedy"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "22:00-15:00",
+      "tags": []
+    }
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": false,
+    "model": "none",
+    "minutes_per_hour": 0.0,
+    "peak_minutes_per_hour": 0.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 0,
+    "break_min_seconds": 0,
+    "break_max_seconds": 0,
+    "spot_seconds_typical": [],
+    "min_adverts_per_break": 0,
+    "max_adverts_per_break": 0,
+    "min_part_minutes": 0
+  },
+  "content_mix": {
+    "film_ratio": 0.3,
+    "programme_ratio": 0.7,
+    "genre_distribution": {
+      "variety": 0.3,
+      "drama": 0.25,
+      "documentary": 0.2,
+      "music": 0.15,
+      "comedy": 0.1
+    },
+    "film_genre_distribution": {
+      "comedy": 0.35,
+      "drama": 0.35,
+      "music": 0.15,
+      "adventure": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["The service opened on 2 November 1936 with programmes from 3 to 4pm and 9 to 10pm, Monday to Saturday. It took turns between Baird's 240-line system and Marconi-EMI's 405 lines until February 1937, when 405 lines won.", "A channel here has one opening and one close a day, so the hours between are filled rather than dark.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

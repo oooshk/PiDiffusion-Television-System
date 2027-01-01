@@ -1,0 +1,115 @@
+{
+  "id": "limelight-format",
+  "name": "Limelight: quizzes, comedy and variety",
+  "brand": "limelight",
+  "description": "A night out: repeats of comedies in the afternoon, a quiz at seven, comedies in pairs, a big show on Saturday and talk until midnight. Plenty of short breaks, as on any commercial channel in peak.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "ready-made"
+  },
+  "broadcast_day": {
+    "start": "12:00",
+    "end": "01:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "afternoon",
+      "time_range": "12:00-16:00",
+      "tags": ["comedy", "quiz"]
+    },
+    {
+      "name": "teatime",
+      "time_range": "16:00-19:00",
+      "tags": ["quiz", "comedy"]
+    },
+    {
+      "name": "curtain_up",
+      "time_range": "19:00-21:00",
+      "tags": ["quiz", "variety", "comedy"]
+    },
+    {
+      "name": "top_of_the_bill",
+      "time_range": "21:00-23:00",
+      "tags": ["comedy", "variety"]
+    },
+    {
+      "name": "last_orders",
+      "time_range": "23:00-01:00",
+      "tags": ["chat-show", "comedy", "music"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "01:00-12:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "19:00",
+      "tag": "quiz",
+      "note": "The curtain goes up on a quiz, every weekday."
+    },
+    {
+      "days": ["monday", "wednesday", "friday"],
+      "time": "20:00",
+      "tag": "comedy",
+      "note": "Comedy at eight."
+    },
+    {
+      "days": ["saturday"],
+      "time": "20:00",
+      "tag": "variety",
+      "note": "The big show on Saturday night."
+    },
+    {
+      "days": ["thursday", "friday", "saturday"],
+      "time": "23:00",
+      "tag": "chat-show",
+      "note": "Somebody on a sofa."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "ready_made_variety",
+    "minutes_per_hour": 7.5,
+    "peak_minutes_per_hour": 8.0,
+    "internal_breaks_per_hour": 3,
+    "break_target_seconds": 120,
+    "break_min_seconds": 60,
+    "break_max_seconds": 180,
+    "spot_seconds_typical": [10, 30],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 7,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.05,
+    "programme_ratio": 0.95,
+    "genre_distribution": {
+      "comedy": 0.42,
+      "quiz": 0.28,
+      "variety": 0.16,
+      "chat-show": 0.09,
+      "music": 0.05
+    },
+    "film_genre_distribution": {
+      "comedy": 0.85,
+      "family": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "entertainment",
+    "look": "variety"
+  },
+  "notes": ["Three breaks an hour, of short adverts."]
+}

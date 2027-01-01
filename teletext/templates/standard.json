@@ -1,0 +1,12 @@
+{
+  "description": "A plain blue heading, and a line with the service's name and the page number at the foot.",
+  "header": [
+    "{bg:blue}{white} {title}                                                                                ",
+    ""
+  ],
+  "footer": [
+    "{bg:blue}{yellow} {station} Text                                                              Page {page}  "
+  ],
+  "fastext": {},
+  "fastext_labels": {}
+}

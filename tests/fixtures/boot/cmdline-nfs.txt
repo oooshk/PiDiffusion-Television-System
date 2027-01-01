@@ -1,0 +1,1 @@
+console=serial0,115200 console=tty1 cfg80211.ieee80211_regdom=GB drm.edid_firmware=HDMI-A-2:edid/station-screen.bin video=HDMI-A-2:1920x1080@50D root=/dev/nfs nfsroot=192.0.2.179:/export/station-root,vers=3,tcp,hard,rsize=65536,wsize=65536 rw panic=10 ip=192.0.2.112::192.0.2.1:255.255.255.0:station:eth0:off:192.0.2.1

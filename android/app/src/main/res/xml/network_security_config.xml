@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The station answers on plain http:// across the house — it is a Pi on the
+     LAN with no public name and so no certificate anyone would trust. Android
+     blocks cleartext by default since API 28, which would make every request
+     fail with nothing but a blank WebView to show for it.
+
+     This is exactly the case the flag exists for, and it is also the reason
+     this app exists rather than a PWA: the browsers' install prompts require a
+     secure origin, and a LAN box cannot have one without a private CA on every
+     handset. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

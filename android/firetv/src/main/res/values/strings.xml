@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Slingbox</string>
+    <string name="searching">Looking for the TV station on your network…</string>
+    <string name="connecting">Connecting to the Slingbox…</string>
+    <string name="retrying">Lost the picture. Trying again…</string>
+    <string name="no_answer">Can\'t reach %1$s. Trying again…</string>
+    <string name="busy">Too many people are watching. Trying again…</string>
+    <string name="no_feed">No Slingbox is set on the station\'s Remote viewer page.</string>
+    <string name="hint">Your remote works the TV box · Menu (☰) for the station\'s controls · hold Back to leave</string>
+    <string name="key_failed">The TV box didn\'t get that button</string>
+
+    <string name="station_key_failed">The station didn\'t get that button</string>
+    <string name="station_title">TV station</string>
+    <string name="box_title">Slingbox: the TV box\'s own buttons</string>
+    <string name="box_buttons">Slingbox buttons…</string>
+    <string name="no_buttons">The Slingbox isn\'t answering</string>
+
+    <string name="setup_title">Station address</string>
+    <string name="setup_blurb">The station wasn\'t found by itself. Type its address, for example 192.168.1.10</string>
+    <string name="setup_save">Connect</string>
+    <string name="setup_find">Search again</string>
+    <string name="setup_bad">Nothing answered at %1$s</string>
+
+    <string name="pair_title">Pair this Fire Stick</string>
+    <string name="pair_blurb">On a computer or phone, open the station\'s control panel, go to Station, Remotes, and press Pair a remote. Type the six numbers here. You only do this once.</string>
+    <string name="pair_go">Pair</string>
+    <string name="pair_failed">That code is wrong or has run out. Press Pair a remote again for a new one.</string>
+    <string name="settings">Station address</string>
+</resources>

@@ -1,0 +1,117 @@
+{
+  "id": "nz-1980s",
+  "name": "New Zealand television, 1980s",
+  "description": "Two state channels that carried adverts, with British and American programmes side by side and a long closedown.",
+  "era": {
+    "country": "NZ",
+    "years": "1980-1989",
+    "channel_type": "commercial_public"
+  },
+  "broadcast_day": {
+    "start": "10:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": {
+        "start": "08:00",
+        "end": "24:00"
+      }
+    }
+  },
+  "picture": "colour_set",
+  "dayparts": [
+    {
+      "name": "daytime",
+      "time_range": "10:00-15:00",
+      "tags": ["soap", "film"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "15:00-17:00",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "17:00-18:30",
+      "tags": ["quiz", "comedy"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:30-19:30",
+      "tags": ["national_news", "local_news"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "19:30-22:00",
+      "tags": ["drama", "comedy", "crime"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-24:00",
+      "tags": ["film", "documentary"]
+    },
+    {
+      "name": "kids_saturday_morning",
+      "time_range": "08:00-12:00",
+      "day": "saturday",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "00:00-08:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "15:00",
+      "tag": "kids",
+      "note": "After-school programmes."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "nz_state",
+    "minutes_per_hour": 8.0,
+    "peak_minutes_per_hour": 9.0,
+    "internal_breaks_per_hour": 3,
+    "break_target_seconds": 140,
+    "break_min_seconds": 60,
+    "break_max_seconds": 180,
+    "spot_seconds_typical": [30, 45],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.22,
+    "programme_ratio": 0.78,
+    "genre_distribution": {
+      "drama": 0.22,
+      "comedy": 0.22,
+      "soap": 0.1,
+      "crime": 0.1,
+      "documentary": 0.1,
+      "kids": 0.12,
+      "quiz": 0.08,
+      "sport": 0.06
+    },
+    "film_genre_distribution": {
+      "comedy": 0.3,
+      "drama": 0.3,
+      "action": 0.25,
+      "thriller": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["Colour arrived on 31 October 1973. Until 1989 there were days on which no adverts could be shown; this preset does not know about them.", "Eight minutes of advertising an hour is this preset's choice.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

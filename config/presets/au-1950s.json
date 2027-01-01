@@ -1,0 +1,113 @@
+{
+  "id": "au-1950s",
+  "name": "Australian television, 1956",
+  "description": "Television reaches Sydney and Melbourne in time for the Olympic Games. Black and white, evenings mostly, a good many American and British programmes, and the test pattern for the rest of the day.",
+  "era": {
+    "country": "AU",
+    "years": "1956-1964",
+    "channel_type": "commercial_metropolitan"
+  },
+  "broadcast_day": {
+    "start": "16:00",
+    "end": "23:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": {
+        "start": "14:00",
+        "end": "23:00"
+      },
+      "sunday": {
+        "start": "14:00",
+        "end": "23:00"
+      }
+    }
+  },
+  "picture": "mono_625",
+  "dayparts": [
+    {
+      "name": "afternoon",
+      "time_range": "14:00-17:00",
+      "tags": ["sport", "film"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "17:00-18:30",
+      "tags": ["kids", "western"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:30-19:00",
+      "tags": ["national_news", "local_news"]
+    },
+    {
+      "name": "early_peak",
+      "time_range": "19:00-20:00",
+      "tags": ["quiz", "variety"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "20:00-22:00",
+      "tags": ["western", "drama", "variety", "comedy"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-23:00",
+      "tags": ["film", "variety"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "23:00-14:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "17:00",
+      "tag": "kids",
+      "note": "Children's session."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "au_abcb",
+    "minutes_per_hour": 10.0,
+    "peak_minutes_per_hour": 11.0,
+    "internal_breaks_per_hour": 3,
+    "break_target_seconds": 150,
+    "break_min_seconds": 60,
+    "break_max_seconds": 200,
+    "spot_seconds_typical": [30, 60],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.2,
+    "programme_ratio": 0.8,
+    "genre_distribution": {
+      "variety": 0.2,
+      "western": 0.14,
+      "drama": 0.18,
+      "comedy": 0.16,
+      "quiz": 0.12,
+      "kids": 0.12,
+      "sport": 0.08
+    },
+    "film_genre_distribution": {
+      "western": 0.35,
+      "comedy": 0.3,
+      "drama": 0.35
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["TCN-9 in Sydney first went on air on 16 September 1956. Australia used 625 lines from the start.", "The minutes of advertising are this preset's choice for the early years; a limit of 11 minutes an hour on weekday evenings came in January 1967.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

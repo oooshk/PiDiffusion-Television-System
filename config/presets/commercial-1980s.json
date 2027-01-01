@@ -1,0 +1,102 @@
+{
+  "id": "commercial-1980s",
+  "name": "UK commercial channel, 1980s",
+  "description": "A UK regional commercial franchise as it ran through the 1980s: a broadcast day that starts mid-morning and closes down after midnight, IBA-capped advertising in centre breaks, Saturday-morning children's television, and a formal sign-off.",
+  "era": {
+    "country": "GB",
+    "years": "1980-1989",
+    "channel_type": "commercial_regional"
+  },
+
+  "broadcast_day": {
+    "start": "09:25",
+    "end": "00:30",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": { "start": "06:00", "end": "00:30" },
+      "sunday":   { "start": "09:00", "end": "00:30" }
+    }
+  },
+
+  "dayparts": [
+    { "name": "kids_saturday_morning", "time_range": "06:00-11:00", "day": "saturday",
+      "tags": ["kids", "cartoon"] },
+    { "name": "daytime",        "time_range": "09:25-14:00", "tags": ["variety", "quiz"] },
+    { "name": "kids_afternoon", "time_range": "14:00-17:00", "tags": ["kids", "cartoon"] },
+    { "name": "early_evening",  "time_range": "17:00-18:00", "tags": ["quiz", "variety"] },
+    { "name": "news",           "time_range": "18:00-19:00", "tags": ["news", "local_news"] },
+    { "name": "prime_time",     "time_range": "18:00-21:00", "tags": ["comedy", "variety", "soap"] },
+    { "name": "late_evening",   "time_range": "21:00-23:00", "tags": ["drama", "film", "documentary"] },
+    { "name": "late_night",     "time_range": "23:00-24:00", "tags": ["film", "chat-show"] },
+    { "name": "closedown",      "time_range": "00:30-06:00", "tags": [] }
+  ],
+
+  "lineup": [
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:00", "tag": "local_news",
+      "note": "Regional news magazine — the fixed early-evening anchor of a regional station's day." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "19:00", "tag": "quiz",
+      "note": "Early-evening game show, the traditional lead into peak." },
+    { "days": ["monday", "wednesday", "friday"],
+      "time": "19:30", "tag": "soap",
+      "note": "Thrice-weekly continuing drama, the spine of the commercial week." },
+    { "days": ["saturday"], "time": "06:00", "tag": "kids",
+      "note": "Saturday-morning children's block." },
+    { "days": ["sunday"], "time": "22:00", "tag": "film",
+      "note": "The Sunday-night film." }
+  ],
+
+  "advertising": {
+    "enabled": true,
+    "model": "uk_iba",
+    "minutes_per_hour": 7.0,
+    "peak_minutes_per_hour": 7.5,
+    "internal_breaks_per_hour": 2,
+    "break_target_seconds": 140,
+    "break_min_seconds": 90,
+    "break_max_seconds": 180,
+    "spot_seconds_typical": [30, 45],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 8
+  },
+
+  "content_mix": {
+    "film_ratio": 0.25,
+    "programme_ratio": 0.75,
+    "genre_distribution": {
+      "comedy": 0.20,
+      "drama": 0.18,
+      "kids": 0.15,
+      "quiz": 0.12,
+      "variety": 0.10,
+      "soap": 0.10,
+      "documentary": 0.08,
+      "news": 0.07
+    },
+    "film_genre_distribution": {
+      "adventure": 0.25,
+      "comedy": 0.25,
+      "drama": 0.25,
+      "thriller": 0.25
+    }
+  },
+
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "general",
+    "look": "pdtext"
+  },
+
+  "notes": [
+    "Advertising follows the IBA Code: an average of 7 minutes per clock hour across the day, with peak hours allowed slightly more. Spots were commonly 30s, with 45s and 60s used; breaks sat at natural points inside programmes rather than only between them.",
+    "ORACLE was the commercial channels' teletext service until 1992, when Teletext Ltd took over. 888 was the UK subtitle page throughout.",
+    "The daypart shape here is the requested one rather than a strict reconstruction. In practice children's television occupied roughly 15:55-17:15 on weekdays rather than a full 14:00-17:00 block, and the mid-morning slot carried schools programming for much of the decade. Adjust the dayparts if you want a closer reconstruction.",
+    "Breakfast television arrived with TV-am in February 1983, which is why the weekday broadcast day starts at 09:25 here — before that regional stations typically began around 09:30 anyway, and TV-am's 06:00-09:25 output was a separate contractor."
+  ]
+}

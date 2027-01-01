@@ -1,0 +1,10 @@
+{
+  "enabled": false,
+  "device": "",
+  "key_map": {
+    "KEY_SUBTITLE": "toggle_subtitles",
+    "KEY_TEXT": "show_teletext",
+    "KEY_EPG": "show_teletext",
+    "KEY_RED": "return_to_schedule"
+  }
+}

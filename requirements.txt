@@ -1,0 +1,14 @@
+Flask>=2.3.0
+Werkzeug>=2.3.0
+python-dotenv>=1.0.0
+Pillow>=9.5.0
+pydub>=0.25.1
+requests>=2.31.0
+yt-dlp>=2026.6.9
+piper-tts>=1.4.2,<2
+kokoro-onnx>=0.5.0
+soundfile>=0.12.1
+evdev>=1.6.0  # local_remote.py — Bluetooth/USB/IR remote input, Linux-only
+Markdown>=3.4.0  # renders docs/help/*.md for the in-app handbook at /help
+# Subtitle auto-sync to the soundtrack (Library editor) — see subtitle_sync.py
+ffsubsync>=0.5

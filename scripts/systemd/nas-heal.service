@@ -1,0 +1,10 @@
+[Unit]
+Description=Heal a failed NAS automount (TV station media shares)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/pi/retro-tv-station/scripts/nas-heal.sh
+# A heal attempt that fails is not a reason to mark this unit failed — the
+# timer must keep trying on its own schedule.
+SuccessExitStatus=0 1

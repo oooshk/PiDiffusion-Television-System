@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teletext</title>
+    <link rel="stylesheet" href="/static/teletext_viewer.css">
+    <style>
+        body { margin: 0; min-height: 100vh; background: #000; }
+        nav { display: flex; justify-content: space-between; max-width: 960px; margin: 0 auto; padding: 14px 16px 0; font: 14px system-ui, sans-serif; }
+        nav a { color: #6cf; }
+    </style>
+</head>
+<body>
+    <nav><a href="/">&larr; Control panel</a><a href="/#teletext">Change this service</a></nav>
+    <div id="viewer"></div>
+    <script src="/static/teletext_viewer.js"></script>
+    <script>
+        // The channel being edited in the control panel, if there is one. A page can be linked to: /teletext#500
+        const asked = new URLSearchParams(location.search).get('channel');
+        let kept = null;
+        try { kept = localStorage.getItem('tvstation.editingChannel'); } catch (e) { /* the one on the television */ }
+        const viewer = TeletextViewer(document.getElementById('viewer'), { channel: () => asked || kept });
+        viewer.start();
+        const page = parseInt(location.hash.slice(1), 10);
+        if (page >= 100 && page <= 899) viewer.go(page);
+    </script>
+</body>
+</html>

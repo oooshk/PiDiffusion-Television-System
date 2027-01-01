@@ -1,0 +1,128 @@
+{
+  "id": "commercial-1960s",
+  "name": "UK commercial channel, 1960s",
+  "description": "Commercial television settled in: still black and white and still limited in its hours, with continuing drama, filmed adventure series and the big variety night.",
+  "era": {
+    "country": "GB",
+    "years": "1960-1969",
+    "channel_type": "commercial_regional"
+  },
+  "broadcast_day": {
+    "start": "16:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": {
+        "start": "12:00",
+        "end": "24:00"
+      },
+      "sunday": {
+        "start": "14:00",
+        "end": "24:00"
+      }
+    }
+  },
+  "picture": "mono_405",
+  "dayparts": [
+    {
+      "name": "afternoon",
+      "time_range": "12:00-17:00",
+      "tags": ["sport", "film"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "17:00-18:00",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:00-18:30",
+      "tags": ["local_news", "national_news"]
+    },
+    {
+      "name": "early_peak",
+      "time_range": "18:30-19:30",
+      "tags": ["quiz", "comedy", "music"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "19:30-22:00",
+      "tags": ["drama", "adventure", "comedy", "variety"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-24:00",
+      "tags": ["film", "documentary", "drama"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "00:00-12:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "17:00",
+      "tag": "kids",
+      "note": "Children's hour."
+    },
+    {
+      "days": ["monday", "wednesday"],
+      "time": "19:30",
+      "tag": "soap",
+      "note": "Twice-weekly continuing drama."
+    },
+    {
+      "days": ["saturday"],
+      "time": "20:00",
+      "tag": "variety",
+      "note": "Saturday-night variety."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "uk_ita",
+    "minutes_per_hour": 7.0,
+    "peak_minutes_per_hour": 7.0,
+    "internal_breaks_per_hour": 2,
+    "break_target_seconds": 130,
+    "break_min_seconds": 60,
+    "break_max_seconds": 165,
+    "spot_seconds_typical": [15, 60],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 8
+  },
+  "content_mix": {
+    "film_ratio": 0.2,
+    "programme_ratio": 0.8,
+    "genre_distribution": {
+      "drama": 0.22,
+      "comedy": 0.17,
+      "variety": 0.14,
+      "adventure": 0.12,
+      "soap": 0.1,
+      "quiz": 0.09,
+      "kids": 0.1,
+      "documentary": 0.06
+    },
+    "film_genre_distribution": {
+      "comedy": 0.3,
+      "western": 0.2,
+      "war": 0.2,
+      "drama": 0.15,
+      "thriller": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["From Christmas Eve 1960 the most advertising allowed in an hour was seven minutes.", "Limits on broadcasting hours lasted until 1972, which is why the day starts so late. Colour came to ITV in 1969, on 625 lines; 405 lines carried on for older sets until January 1985.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

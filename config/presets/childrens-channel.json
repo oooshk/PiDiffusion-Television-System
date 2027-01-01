@@ -1,0 +1,87 @@
+{
+  "id": "childrens-channel",
+  "name": "Children's channel",
+  "description": "Cartoons at breakfast, gentler programmes for the little ones mid-morning, adventure after school, and off the air at bedtime.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "themed"
+  },
+  "broadcast_day": {
+    "start": "06:00",
+    "end": "19:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "breakfast",
+      "time_range": "06:00-09:00",
+      "tags": ["cartoon"]
+    },
+    {
+      "name": "little_ones",
+      "time_range": "09:00-12:00",
+      "tags": ["kids", "animation"]
+    },
+    {
+      "name": "afternoon",
+      "time_range": "12:00-15:00",
+      "tags": ["kids", "family"]
+    },
+    {
+      "name": "after_school",
+      "time_range": "15:00-18:00",
+      "tags": ["kids", "adventure", "cartoon"]
+    },
+    {
+      "name": "bedtime",
+      "time_range": "18:00-19:00",
+      "tags": ["kids"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "19:00-06:00",
+      "tags": []
+    }
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": true,
+    "model": "themed_children",
+    "minutes_per_hour": 5.0,
+    "peak_minutes_per_hour": 5.0,
+    "internal_breaks_per_hour": 1,
+    "break_target_seconds": 90,
+    "break_min_seconds": 45,
+    "break_max_seconds": 120,
+    "spot_seconds_typical": [15, 30],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 4,
+    "min_part_minutes": 12
+  },
+  "content_mix": {
+    "film_ratio": 0.1,
+    "programme_ratio": 0.9,
+    "genre_distribution": {
+      "kids": 0.55,
+      "cartoon": 0.35,
+      "animation": 0.1
+    },
+    "film_genre_distribution": {
+      "family": 0.6,
+      "animation": 0.4
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "children",
+    "look": "playtime"
+  },
+  "notes": ["Adverts are kept to five minutes an hour, with one break inside a long programme at most."]
+}

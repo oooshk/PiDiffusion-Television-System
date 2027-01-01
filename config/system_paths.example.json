@@ -1,0 +1,21 @@
+{
+  "_comment": "Filesystem paths specific to THIS install. Seeded to config/system_paths.json on first run (gitignored), so your real mount points never reach git. Edit the live copy, not this template.",
+
+  "_library_nas_mount": "The share holding your media library. Used only to report whether it is mounted, and by the Reconnect NAS button. Match it to the paths in media_sources.json.",
+  "library_nas_mount": "/mnt/nas",
+
+  "_storage_nas_mount": "The share this station offloads its own generated data to (transcodes, graphics, archives). May be the same as library_nas_mount.",
+  "storage_nas_mount": "/mnt/nas-storage",
+
+  "_storage_subdir": "Folder created under storage_nas_mount to hold that offloaded data.",
+  "storage_subdir": "tvstation-storage",
+
+  "_promote_dest": "Where scripts/stage_promote.py files finished downloads.",
+  "promote_dest": "/mnt/nas-storage/Programmes",
+
+  "_managed_mount_prefix": "Extra NAS servers added through the UI are mounted at <prefix><slot>, slots 2-4. MUST match the prefix in the installed tvstation-mount-nas.sh wrapper.",
+  "managed_mount_prefix": "/mnt/nas-slot-",
+
+  "_smb_credentials_prefix": "Per-slot SMB credentials files, created 0600. Written under the service account's home directory when left as '~'.",
+  "smb_credentials_prefix": "~/.smb-nas-slot"
+}

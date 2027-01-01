@@ -1,0 +1,82 @@
+{
+  "id": "music-channel",
+  "name": "Music channel",
+  "description": "Chart shows, concerts and videos round the clock, short breaks, and a music film at night.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "themed"
+  },
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "overnight",
+      "time_range": "00:00-07:00",
+      "tags": ["music"]
+    },
+    {
+      "name": "breakfast",
+      "time_range": "07:00-10:00",
+      "tags": ["music"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "10:00-18:00",
+      "tags": ["music", "chat-show"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "18:00-22:00",
+      "tags": ["music", "documentary"]
+    },
+    {
+      "name": "late_night",
+      "time_range": "22:00-24:00",
+      "tags": ["music", "film"]
+    }
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": true,
+    "model": "themed",
+    "minutes_per_hour": 8.0,
+    "peak_minutes_per_hour": 9.0,
+    "internal_breaks_per_hour": 3,
+    "break_target_seconds": 120,
+    "break_min_seconds": 60,
+    "break_max_seconds": 180,
+    "spot_seconds_typical": [15, 30],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 6
+  },
+  "content_mix": {
+    "film_ratio": 0.1,
+    "programme_ratio": 0.9,
+    "genre_distribution": {
+      "music": 0.85,
+      "documentary": 0.1,
+      "chat-show": 0.05
+    },
+    "film_genre_distribution": {
+      "music": 0.7,
+      "comedy": 0.3
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "music",
+    "look": "variety"
+  },
+  "notes": ["This needs a lot of music programmes. If the library is thin, use a theme for a few hours in the evening instead."]
+}

@@ -1,0 +1,98 @@
+{
+  "id": "rolling-news",
+  "name": "Rolling news channel",
+  "description": "A continuous news channel: no closedown, no films, the same twenty-four hours every day, and a short repeating cycle of headlines, reports and analysis rather than a schedule of distinct programmes. Advertising, where it exists at all, sits between segments of the wheel instead of inside programmes.",
+  "era": {
+    "country": "GB",
+    "years": "1989-present",
+    "channel_type": "rolling_news"
+  },
+
+  "broadcast_day": {
+    "start": "00:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": false,
+      "junction": ""
+    },
+    "per_day": {}
+  },
+
+  "dayparts": [
+    { "name": "overnight",     "time_range": "00:00-05:00", "tags": ["news", "documentary"] },
+    { "name": "early_wheel",   "time_range": "05:00-06:00", "tags": ["news"] },
+    { "name": "breakfast",     "time_range": "06:00-09:00", "tags": ["news", "national_news"] },
+    { "name": "morning",       "time_range": "09:00-12:00", "tags": ["news", "chat-show"] },
+    { "name": "lunchtime",     "time_range": "12:00-14:00", "tags": ["national_news", "news"] },
+    { "name": "afternoon",     "time_range": "14:00-17:00", "tags": ["news", "local_news"] },
+    { "name": "evening_peak",  "time_range": "17:00-20:00", "tags": ["national_news", "news", "sport"] },
+    { "name": "prime",         "time_range": "20:00-22:00", "tags": ["news", "chat-show", "documentary"] },
+    { "name": "late",          "time_range": "22:00-24:00", "tags": ["news", "documentary"] }
+  ],
+
+  "lineup": [
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "time": "06:00", "tag": "news",
+      "note": "Top of the breakfast wheel." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "time": "13:00", "tag": "national_news",
+      "note": "Lunchtime full bulletin — a longer, presented programme within the cycle." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "time": "18:00", "tag": "national_news",
+      "note": "Early-evening full bulletin, the largest audience of the day." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "20:00", "tag": "chat-show",
+      "note": "Evening interview or debate strand — the one part of the day that is a programme rather than a wheel." },
+    { "days": ["saturday", "sunday"],
+      "time": "17:00", "tag": "sport",
+      "note": "Weekend results and sport round-up." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "time": "22:30", "tag": "documentary",
+      "note": "Late analysis or a review of the day's reporting." }
+  ],
+
+  "advertising": {
+    "enabled": true,
+    "model": "commercial_news",
+    "minutes_per_hour": 7.0,
+    "peak_minutes_per_hour": 7.0,
+    "internal_breaks_per_hour": 4,
+    "break_target_seconds": 105,
+    "break_min_seconds": 60,
+    "break_max_seconds": 150,
+    "spot_seconds_typical": [20, 30],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 5,
+    "min_part_minutes": 4
+  },
+
+  "content_mix": {
+    "film_ratio": 0.0,
+    "programme_ratio": 1.0,
+    "genre_distribution": {
+      "news": 0.40,
+      "national_news": 0.25,
+      "sport": 0.10,
+      "documentary": 0.10,
+      "local_news": 0.08,
+      "chat-show": 0.07
+    },
+    "film_genre_distribution": {}
+  },
+
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "news",
+    "look": "bulletin"
+  },
+
+  "notes": [
+    "No closedown and no films. The channel runs the same twenty-four hours every day of the week, which is why per_day carries no entries — there is no weekend shape to differ from a weekday one, only a different mix of stories.",
+    "The real structure of a news channel is a WHEEL, not a schedule, and this preset cannot express one. Headlines on the hour, sport at about twenty and fifty past, business at twenty-five past, weather on the quarter, the whole thing repeating every fifteen or thirty minutes and being torn up the moment something happens. This schema describes a day made of distinct programmes at clock times, so the wheel is approximated here by broad dayparts plus a handful of the genuinely fixed points. If you want the real thing you need a repeat interval, not a lineup.",
+    "Advertising is deliberately enabled, but the numbers are for a commercial news channel rather than a licence-funded one. A public-service news channel carries none — set advertising.enabled to false for that and the rest of the preset still stands. Breaks are shorter and more frequent than on an entertainment channel, spots skew to 20s and 30s, and they fall at the seams of the wheel.",
+    "'Internal breaks per hour' is the wrong shape for this channel and it is worth being honest about it. Four an hour is roughly right as a count, but they are not breaks inside a programme — they are the junctions between segments of a cycle. Likewise the four-minute minimum part length is a guess at segment length, not a rule anyone in a gallery would recognise.",
+    "The genre weighting is heavy on news by design: two thirds of output is news of one kind or another, with documentary and interview strands filling the overnight and late hours where a live gallery is expensive. Sport is present because results and round-ups are part of the cycle, not because the channel carries live events.",
+    "Rolling news in Britain starts with Sky News in February 1989, joined by BBC News 24 in 1998 and ITN's channel in 2000. The date range on this preset is therefore open-ended rather than a decade; the format has changed less than any other on this list."
+  ]
+}

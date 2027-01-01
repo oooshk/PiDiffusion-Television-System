@@ -1,0 +1,52 @@
+# Builds the Android handset (android/app) and the Fire TV viewer
+# (android/firetv) into installable APKs.
+#
+# WHY this runs here and not on the station: the Pi is aarch64, and Google
+# ships the Android SDK's build tools (aapt2, d8) as x86_64 binaries only — so
+# the box the station runs on physically cannot compile this. A GitHub runner
+# already has the SDK on it.
+#
+# The APK comes out as a workflow artifact. `assembleDebug` on purpose: a debug
+# build is signed with the auto-generated debug key and therefore installs,
+# where `assembleRelease` would produce an unsigned APK that Android refuses.
+name: Remote APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/remote-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No gradle-wrapper.jar is checked in (it is a binary blob nobody can
+      # review), so Gradle itself is installed here instead.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: station-remote-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slingbox-firetv-apk
+          path: android/firetv/build/outputs/apk/debug/firetv-debug.apk
+          if-no-files-found: error

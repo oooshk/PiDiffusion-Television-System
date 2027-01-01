@@ -1,0 +1,85 @@
+{
+  "id": "film-channel",
+  "name": "Film channel",
+  "description": "Films from morning to night with nothing in the middle of them: family and comedy by day, new and strong ones after nine.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "themed"
+  },
+  "broadcast_day": {
+    "start": "08:00",
+    "end": "02:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "morning",
+      "time_range": "08:00-12:00",
+      "tags": ["film", "family"]
+    },
+    {
+      "name": "afternoon",
+      "time_range": "12:00-17:00",
+      "tags": ["film", "western"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "17:00-21:00",
+      "tags": ["film", "adventure", "comedy"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "21:00-02:00",
+      "tags": ["film", "thriller", "horror"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "02:00-08:00",
+      "tags": []
+    }
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": false,
+    "model": "none",
+    "minutes_per_hour": 0.0,
+    "peak_minutes_per_hour": 0.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 0,
+    "break_min_seconds": 0,
+    "break_max_seconds": 0,
+    "spot_seconds_typical": [],
+    "min_adverts_per_break": 0,
+    "max_adverts_per_break": 0,
+    "min_part_minutes": 0
+  },
+  "content_mix": {
+    "film_ratio": 1.0,
+    "programme_ratio": 0.0,
+    "genre_distribution": {
+      "documentary": 1.0
+    },
+    "film_genre_distribution": {
+      "comedy": 0.2,
+      "drama": 0.2,
+      "action": 0.15,
+      "adventure": 0.15,
+      "thriller": 0.12,
+      "family": 0.1,
+      "sci-fi": 0.08
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "films",
+    "look": "picturehouse"
+  },
+  "notes": ["Every slot asks for a film. With fewer than about a hundred, expect them to come round again within the month."]
+}

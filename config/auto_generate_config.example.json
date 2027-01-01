@@ -1,0 +1,42 @@
+{
+  "enabled": false,
+  "run_hour": 4,
+  "start_hour": 6,
+  "end_hour": 24,
+  "per_day_hours": {
+    "monday": {
+      "start": 6,
+      "end": 24
+    },
+    "tuesday": {
+      "start": 6,
+      "end": 24
+    },
+    "wednesday": {
+      "start": 6,
+      "end": 24
+    },
+    "thursday": {
+      "start": 6,
+      "end": 24
+    },
+    "friday": {
+      "start": 6,
+      "end": 24
+    },
+    "saturday": {
+      "start": 6,
+      "end": 24
+    },
+    "sunday": {
+      "start": 6,
+      "end": 24
+    }
+  },
+  "film_ratio": 0.5,
+  "program_ratio": 0.5,
+  "copy_ready_only": true,
+  "last_run_date": null,
+  "last_run_day": null,
+  "last_run_status": null
+}

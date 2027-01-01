@@ -1,0 +1,64 @@
+{
+  "sources": [
+    {
+      "name": "films",
+      "path": "/path/to/your/films",
+      "type": "film",
+      "recursive": true,
+      "enabled": false,
+      "broadcast_rules": {
+        "days": [],
+        "exclude_dates": [],
+        "time_windows": []
+      }
+    },
+    {
+      "name": "programs",
+      "path": "/path/to/your/tv-programmes",
+      "type": "program",
+      "recursive": true,
+      "enabled": false,
+      "broadcast_rules": {
+        "days": [],
+        "exclude_dates": [],
+        "time_windows": []
+      }
+    },
+    {
+      "name": "adverts",
+      "path": "/path/to/your/adverts",
+      "type": "advert",
+      "recursive": true,
+      "enabled": false,
+      "broadcast_rules": {
+        "days": [],
+        "exclude_dates": [],
+        "time_windows": []
+      }
+    },
+    {
+      "name": "idents",
+      "path": "/path/to/your/idents",
+      "type": "ident",
+      "recursive": true,
+      "enabled": false,
+      "broadcast_rules": {
+        "days": [],
+        "exclude_dates": [],
+        "time_windows": []
+      }
+    },
+    {
+      "name": "bumpers",
+      "path": "/path/to/your/bumpers",
+      "type": "bumper",
+      "recursive": true,
+      "enabled": false,
+      "broadcast_rules": {
+        "days": [],
+        "exclude_dates": [],
+        "time_windows": []
+      }
+    }
+  ]
+}

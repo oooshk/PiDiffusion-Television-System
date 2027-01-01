@@ -1,0 +1,106 @@
+{
+  "id": "matinee-format",
+  "name": "Matinee: films, never interrupted",
+  "brand": "matinee",
+  "description": "A picture house: a cartoon before the Saturday matinee, westerns and adventures in the afternoon, the main feature at eight and something frightening at the end. The adverts all come between the films, in one long reel, as they do at the pictures.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "ready-made"
+  },
+  "broadcast_day": {
+    "start": "10:00",
+    "end": "02:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "morning",
+      "time_range": "10:00-13:00",
+      "tags": ["film", "family", "comedy"]
+    },
+    {
+      "name": "matinee",
+      "time_range": "13:00-17:00",
+      "tags": ["film", "western", "adventure"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "17:00-20:00",
+      "tags": ["film", "comedy", "family"]
+    },
+    {
+      "name": "main_feature",
+      "time_range": "20:00-23:00",
+      "tags": ["film", "drama", "action"]
+    },
+    {
+      "name": "late_show",
+      "time_range": "23:00-02:00",
+      "tags": ["film", "horror", "thriller"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "02:00-10:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["saturday", "sunday"],
+      "time": "10:00",
+      "tag": "cartoon",
+      "note": "A cartoon before the first film, as there always was."
+    },
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "time": "20:00",
+      "tag": "film",
+      "note": "The main feature."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "ready_made_cinema",
+    "minutes_per_hour": 5.0,
+    "peak_minutes_per_hour": 5.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 240,
+    "break_min_seconds": 120,
+    "break_max_seconds": 300,
+    "spot_seconds_typical": [30, 90],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 8,
+    "min_part_minutes": 0
+  },
+  "content_mix": {
+    "film_ratio": 0.95,
+    "programme_ratio": 0.05,
+    "genre_distribution": {
+      "cartoon": 0.4,
+      "documentary": 0.6
+    },
+    "film_genre_distribution": {
+      "adventure": 0.18,
+      "comedy": 0.18,
+      "drama": 0.16,
+      "western": 0.12,
+      "thriller": 0.12,
+      "action": 0.1,
+      "family": 0.08,
+      "horror": 0.06
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "films",
+    "look": "picturehouse"
+  },
+  "notes": ["No adverts inside a film. Longer adverts are allowed here, as at the pictures.", "With fewer than about a hundred films, expect them to come round again within the month."]
+}

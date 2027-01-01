@@ -1,0 +1,101 @@
+{
+  "id": "nightwave-format",
+  "name": "Nightwave: science fiction and cult, dusk to dawn",
+  "brand": "nightwave",
+  "description": "Comes on at teatime and goes on until four: science fiction and adventure early, cult series in the evening, crime and horror after ten and a strange film to finish.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "ready-made"
+  },
+  "broadcast_day": {
+    "start": "17:00",
+    "end": "04:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "dusk",
+      "time_range": "17:00-19:00",
+      "tags": ["sci-fi", "adventure"]
+    },
+    {
+      "name": "evening",
+      "time_range": "19:00-22:00",
+      "tags": ["sci-fi", "fantasy", "mystery"]
+    },
+    {
+      "name": "night",
+      "time_range": "22:00-00:00",
+      "tags": ["horror", "crime", "thriller"]
+    },
+    {
+      "name": "small_hours",
+      "time_range": "00:00-04:00",
+      "tags": ["film", "sci-fi", "horror"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "04:00-17:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "20:00",
+      "tag": "sci-fi",
+      "note": "Science fiction at eight."
+    },
+    {
+      "days": ["friday", "saturday"],
+      "time": "23:00",
+      "tag": "film",
+      "note": "The late film."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "ready_made_night",
+    "minutes_per_hour": 6.0,
+    "peak_minutes_per_hour": 6.0,
+    "internal_breaks_per_hour": 1,
+    "break_target_seconds": 180,
+    "break_min_seconds": 90,
+    "break_max_seconds": 240,
+    "spot_seconds_typical": [30, 60],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 20
+  },
+  "content_mix": {
+    "film_ratio": 0.3,
+    "programme_ratio": 0.7,
+    "genre_distribution": {
+      "sci-fi": 0.42,
+      "adventure": 0.14,
+      "mystery": 0.12,
+      "crime": 0.12,
+      "horror": 0.1,
+      "fantasy": 0.1
+    },
+    "film_genre_distribution": {
+      "sci-fi": 0.45,
+      "horror": 0.25,
+      "thriller": 0.15,
+      "fantasy": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "late",
+    "look": "smallhours"
+  },
+  "notes": ["One long break in the middle of an hour's programme, and none in a half hour."]
+}

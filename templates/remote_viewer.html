@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Remote viewer</title>
+<style>
+:root {
+    --bg: #0b0f17; --panel: #151b26; --panel-2: #1e2633; --line: #2a3443;
+    --text: #e6ebf2; --muted: #8592a6; --accent: #2563eb; --accent-d: #1d4ed8;
+    --red: #dc2626; --green: #16a34a; --amber: #d97706;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+    background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px;
+    display: flex; flex-direction: column; overflow: hidden;
+    -webkit-font-smoothing: antialiased; user-select: none;
+}
+
+/* ---------- top bar ---------- */
+.bar {
+    display: flex; align-items: center; gap: 14px; padding: 8px 16px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-d)); color: #fff;
+    flex: 0 0 auto;
+}
+.bar a.back { color: #fff; text-decoration: none; opacity: .85; font-size: 13px; }
+.bar a.back:hover { opacity: 1; }
+.bar h1 { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.bar .grow { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
+    background: rgba(0,0,0,.18); padding: 4px 10px; border-radius: 99px; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status.live .dot { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.status.wait .dot { background: #fbbf24; animation: blink 1s infinite; }
+.status.down .dot { background: #f87171; }
+@keyframes blink { 50% { opacity: .3; } }
+.bar button {
+    background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 7px;
+    padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.bar button:hover { background: rgba(255,255,255,.24); }
+
+/* ---------- main ---------- */
+main { flex: 1; display: flex; gap: 14px; padding: 14px; min-height: 0; }
+.screen {
+    flex: 1; position: relative; background: #000; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center; min-width: 0;
+}
+.screen { container-type: size; }
+video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+/* A fixed shape stretches the picture to fit it: a feed may send half-height
+   frames, or not say what shape it is. */
+video[data-shape="4:3"] { width: min(100cqw, 133.333cqh); height: auto; aspect-ratio: 4 / 3; object-fit: fill; }
+video[data-shape="16:9"] { width: min(100cqw, 177.777cqh); height: auto; aspect-ratio: 16 / 9; object-fit: fill; }
+.overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px;
+    align-items: center; justify-content: center; text-align: center;
+    color: var(--muted); font-size: 15px; pointer-events: none;
+}
+.overlay.hidden { display: none; }
+.spinner { width: 34px; height: 34px; border: 3px solid #333; border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.unmute {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: rgba(0,0,0,.7); color: #fff; border: 1px solid rgba(255,255,255,.25);
+    border-radius: 99px; padding: 9px 18px; font: inherit; font-size: 14px; cursor: pointer;
+}
+.unmute.hidden { display: none; }
+/* Sound is wanted but the browser is holding it back until a click. */
+.unmute.wanted { bottom: 50%; transform: translate(-50%, 50%); font-size: 22px; font-weight: 700;
+    padding: 18px 34px; background: var(--accent); }
+.osd {
+    position: absolute; top: 18px; right: 22px; font: 700 34px/1 ui-monospace, monospace;
+    color: #7CFC7C; text-shadow: 0 0 6px rgba(0,0,0,.9), 2px 2px 0 #000; opacity: 0;
+    transition: opacity .2s; pointer-events: none;
+}
+.osd.show { opacity: 1; }
+
+/* ---------- remote ---------- */
+.side { flex: 0 0 360px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.tabs { display: flex; gap: 4px; background: var(--panel); border-radius: 10px; padding: 4px;
+    box-shadow: 0 0 0 1px var(--line); }
+.tabs button { flex: 1; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px;
+    font-weight: 600; padding: 7px 0; border-radius: 7px; cursor: pointer; }
+.tabs button.on { background: var(--accent); color: #fff; }
+.station-remote { flex: 1; min-height: 0; border: 0; border-radius: 20px; background: #000; width: 100%;
+    box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0,0,0,.5); }
+.side [hidden], .spinner[hidden] { display: none !important; }
+.remote {
+    flex: 1; min-height: 0; background: linear-gradient(180deg, #1b2230, #121822);
+    border-radius: 28px; padding: 18px 16px; overflow-y: auto;
+    box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.06), 0 10px 40px rgba(0,0,0,.5);
+    display: flex; flex-direction: column; gap: 14px;
+}
+.row { display: grid; gap: 8px; }
+.r3 { grid-template-columns: repeat(3, 1fr); }
+.r4 { grid-template-columns: repeat(4, 1fr); }
+.r2 { grid-template-columns: repeat(2, 1fr); }
+.k {
+    background: var(--panel-2); color: var(--text); border: 0; border-radius: 10px;
+    padding: 9px 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.04);
+    transition: transform .05s, background .1s;
+}
+.k:hover { background: #283244; }
+.k:active, .k.hit { transform: translateY(1px); background: var(--accent); box-shadow: none; }
+.k.fail { background: var(--red) !important; }
+.k[hidden] { display: none; }
+.k.num { border-radius: 50%; aspect-ratio: 1; font-size: 18px; padding: 0; }
+.k.power { background: #7f1d1d; color: #fecaca; }
+.k.power:hover { background: #991b1b; }
+.k.rec { color: #f87171; }
+.label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+    text-align: center; margin-bottom: -6px; }
+
+.dpad { position: relative; width: 168px; height: 168px; margin: 0 auto; border-radius: 50%;
+    background: radial-gradient(circle, #232c3b 0 60%, #1a2130 61%); box-shadow: inset 0 0 0 1px var(--line); }
+.dpad .k { position: absolute; background: transparent; box-shadow: none; font-size: 18px; color: var(--muted); }
+.dpad .k:hover { color: var(--text); background: rgba(255,255,255,.05); }
+.dpad .k.hit, .dpad .k:active { color: #fff; background: rgba(37,99,235,.45); }
+.dpad .up    { top: 4px;  left: 50%; transform: translateX(-50%); width: 60px; height: 46px; border-radius: 30px 30px 10px 10px; }
+.dpad .down  { bottom: 4px; left: 50%; transform: translateX(-50%); width: 60px; height: 46px; border-radius: 10px 10px 30px 30px; }
+.dpad .left  { left: 4px;  top: 50%; transform: translateY(-50%); width: 46px; height: 60px; border-radius: 30px 10px 10px 30px; }
+.dpad .right { right: 4px; top: 50%; transform: translateY(-50%); width: 46px; height: 60px; border-radius: 10px 30px 30px 10px; }
+.dpad .ok { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62px; height: 62px; border-radius: 50%;
+    background: var(--panel-2); color: var(--text); font-size: 14px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.4); }
+
+.rocker { display: flex; flex-direction: column; gap: 2px; }
+.rocker .k:first-child { border-radius: 14px 14px 4px 4px; }
+.rocker .k:last-child  { border-radius: 4px 4px 14px 14px; }
+.rocker span { font-size: 10px; text-align: center; color: var(--muted); letter-spacing: 1px; }
+
+.chan { display: flex; gap: 6px; }
+.chan input {
+    flex: 1; min-width: 0; background: #0b0f17; color: #7CFC7C; border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 9px; font: 600 15px ui-monospace, monospace; text-align: center;
+}
+.chan input:focus { outline: none; border-color: var(--accent); }
+.chan .k { padding: 0 12px; background: var(--accent); }
+.foot { margin-top: auto; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.foot button { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; }
+.foot button:hover { color: var(--text); }
+dialog { margin: auto; width: min(480px, 92vw); background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 14px; padding: 20px; user-select: text; }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog h2 { font-size: 16px; margin-bottom: 14px; }
+dialog label { display: block; margin-bottom: 14px; font-weight: 600; font-size: 13px; }
+dialog label small { display: block; font-weight: 400; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+dialog input[type=text], dialog select { display: block; width: 100%; margin-top: 5px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-weight: 400; }
+dialog input:focus, dialog select:focus { outline: none; border-color: var(--accent); }
+dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .buttons button { border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--panel-2); color: var(--text); }
+dialog .buttons button[type=submit] { background: var(--accent); color: #fff; }
+.formError { color: #f87171; margin-bottom: 12px; }
+.toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(30px);
+    background: #7f1d1d; color: #fff; padding: 9px 16px; border-radius: 8px; opacity: 0;
+    transition: all .25s; pointer-events: none; font-size: 13px; z-index: 10;
+}
+.toast.show { opacity: 1; transform: translateX(-50%); }
+
+@media (max-width: 800px) {
+    body { overflow: auto; }
+    main { flex-direction: column; }
+    .screen { flex: 0 0 auto; aspect-ratio: 4 / 3; }
+    .side { flex: 0 0 auto; }
+    .remote { flex: 0 0 auto; }
+    .station-remote { flex: 0 0 auto; height: 760px; }
+}
+body.fs .side, body.fs .bar { display: none; }
+body.fs main { padding: 0; }
+body.fs .screen { border-radius: 0; }
+</style>
+</head>
+<body>
+<header class="bar">
+    <a class="back" href="/">← Playout Control</a>
+    <h1>📺 <span id="title">Remote viewer</span></h1>
+    <span class="status wait" id="status"><span class="dot"></span><span id="statusText">Connecting…</span></span>
+    <span class="grow"></span>
+    <button id="btnSound" title="Turn this page's sound on or off">🔇 Sound off</button>
+    <button id="btnReload" title="Reconnect the picture">⟳ Reconnect</button>
+    <button id="btnSettings" title="Choose what to watch">⚙ Settings</button>
+    <button id="btnFs" title="Full screen (F)">⛶ Full screen</button>
+</header>
+
+<main>
+    <div class="screen" id="screen">
+        <video id="video" preload="auto" muted playsinline></video>
+        <div class="overlay" id="overlay"><div class="spinner" id="spinner"></div><div id="overlayText">Tuning in…</div></div>
+        <button class="unmute hidden" id="unmute">🔇 Click for sound</button>
+        <div class="osd" id="osd"></div>
+    </div>
+
+    <div class="side">
+    <div class="tabs" id="tabs" role="tablist" hidden>
+        <button id="tabStation" class="on" type="button" title="The station's own remote (same as /remote)">Station remote</button>
+        <button id="tabSling" type="button" title="Infrared remote sent through the Slingbox">Slingbox IR</button>
+    </div>
+    <iframe class="station-remote" id="stationRemote" src="/remote" title="Station remote"></iframe>
+    <aside class="remote" id="remote" hidden>
+        <div class="row r3">
+            <button class="k power" data-key="Power" title="Power">⏻</button>
+            <button class="k" data-key="Menu">Menu</button>
+            <button class="k" data-key="Guide" title="Guide (G)">Guide</button>
+        </div>
+
+        <div class="row r3">
+            <button class="k num" data-key="1">1</button><button class="k num" data-key="2">2</button><button class="k num" data-key="3">3</button>
+            <button class="k num" data-key="4">4</button><button class="k num" data-key="5">5</button><button class="k num" data-key="6">6</button>
+            <button class="k num" data-key="7">7</button><button class="k num" data-key="8">8</button><button class="k num" data-key="9">9</button>
+            <button class="k" data-key="Last" title="Last channel">Last</button>
+            <button class="k num" data-key="0">0</button>
+            <button class="k" data-key="Exit" title="Exit (Esc)">Exit</button>
+        </div>
+
+        <div class="dpad">
+            <button class="k up" data-key="Up">▲</button>
+            <button class="k left" data-key="Left">◀</button>
+            <button class="k ok" data-key="OK">OK</button>
+            <button class="k right" data-key="Right">▶</button>
+            <button class="k down" data-key="Down">▼</button>
+        </div>
+
+        <div class="row r3">
+            <div class="rocker"><button class="k" data-key="Ch+" title="Channel up (PgUp)">＋</button><button class="k" data-key="Ch-" title="Channel down (PgDn)">－</button><span>CH</span></div>
+            <div class="rocker"><button class="k" data-key="Pg+">▲</button><button class="k" data-key="Pg-">▼</button><span>PAGE</span></div>
+            <div class="rocker"><button class="k" data-key="Day+">▶</button><button class="k" data-key="Day-">◀</button><span>DAY</span></div>
+        </div>
+
+        <div class="row r4">
+            <button class="k" data-key="Rew" title="Rewind">⏪</button>
+            <button class="k" data-key="Play" title="Play">▶</button>
+            <button class="k" data-key="Pause" title="Pause (Space)">⏸</button>
+            <button class="k" data-key="FF" title="Fast forward">⏩</button>
+        </div>
+        <div class="row r3">
+            <button class="k rec" data-key="Rec" title="Record">● Rec</button>
+            <button class="k" data-key="DVR">DVR</button>
+            <button class="k" data-key="OnDemand" title="On Demand">OnD</button>
+        </div>
+
+        <div>
+            <div class="label">Go to channel</div>
+            <form class="chan" id="chanForm" autocomplete="off">
+                <input id="chanInput" inputmode="numeric" maxlength="6" placeholder="101">
+                <button class="k" type="submit">Go</button>
+            </form>
+        </div>
+
+        <div class="foot">
+            Keys: arrows · Enter · PgUp/PgDn · digits · G · M · Esc · F<br>
+            (sent as infrared through the Slingbox)<br>
+            <button id="btnRestart" type="button">Restart Slingbox connection</button>
+        </div>
+    </aside>
+    </div>
+</main>
+<dialog id="settings">
+    <form id="settingsForm" autocomplete="off">
+        <h2>Remote viewer settings</h2>
+        <label>Feed address
+            <input type="text" id="setFeed" spellcheck="false" placeholder="http://192.168.1.50:8080/stream">
+            <small>The live stream to watch: http, https, rtsp, rtmp, srt, udp or rtp. For a Slingbox, use its slinger stream, such as http://127.0.0.1:8080/slingbox.</small>
+        </label>
+        <label>Name
+            <input type="text" id="setName" maxlength="40" placeholder="Remote viewer">
+        </label>
+        <label>Picture shape
+            <select id="setShape"><option value="auto">As the feed says</option><option value="4:3">4:3</option><option value="16:9">16:9</option></select>
+        </label>
+        <label><input type="checkbox" id="setConvert"> Convert the picture
+            <small>Only for feeds that aren't H.264. It works the station's processor hard.</small>
+        </label>
+        <label>Slingbox server address (optional)
+            <input type="text" id="setSlinger" spellcheck="false" placeholder="http://127.0.0.1:8080">
+            <small>Adds a tab with the Slingbox's infrared remote. Leave empty if you don't have one.</small>
+        </label>
+        <div class="formError" id="setError" hidden></div>
+        <div class="buttons"><button type="button" id="setCancel">Cancel</button><button type="submit">Save</button></div>
+    </form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    // Opened in its own tab from the control panel, which is still there: go
+    // back to it rather than load a second one here.
+    document.querySelector('a.back').addEventListener('click', e => {
+        if (window.opener && !window.opener.closed) { e.preventDefault(); window.close(); }
+    });
+    const video = $('video');
+    let keys = {}, lastProgress = Date.now(), lastTime = 0, retryTimer = null, toastTimer = null;
+
+    function toast(msg) {
+        const t = $('toast'); t.textContent = msg; t.classList.add('show');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+    }
+    function setStatus(kind, text) {
+        $('status').className = 'status ' + kind; $('statusText').textContent = text;
+    }
+    function overlay(text) {
+        if (text) { $('overlayText').textContent = text; $('overlay').classList.remove('hidden'); }
+        else $('overlay').classList.add('hidden');
+    }
+    let osdTimer = null;
+    function osd(text) {
+        const o = $('osd'); o.textContent = text; o.classList.add('show');
+        clearTimeout(osdTimer); osdTimer = setTimeout(() => o.classList.remove('show'), 1500);
+    }
+
+    /* ---------- picture ---------- */
+    const RESERVE = 2.5;
+    // Seconds to stay behind the live feed. Grows if the picture runs dry.
+    let settings = {}, reserve = RESERVE, startedAt = 0, heldAt = 0, lastStall = 0;
+    // How far behind we are, by the clock. Not from video.buffered: a browser
+    // only reads two or three seconds ahead, however much is waiting.
+    const lag = () => startedAt ? (Date.now() - startedAt) / 1000 - video.currentTime : 0;
+    function hold() { holding = true; heldAt = Date.now(); video.playbackRate = 1; video.pause(); }
+    function idle() {
+        clearTimeout(retryTimer);
+        video.removeAttribute('src'); video.load();
+        setStatus('down', 'No feed'); overlay('No feed chosen yet. Open Settings to add one.');
+        $('spinner').hidden = true;
+    }
+    function connect() {
+        clearTimeout(retryTimer);
+        if (!settings.feed_url) { idle(); return; }
+        $('spinner').hidden = false;
+        setStatus('wait', 'Connecting…'); overlay('Tuning in…');
+        startedAt = 0; hold();
+        video.src = '/api/viewer/live.mp4?t=' + Date.now();
+        lastProgress = Date.now();
+    }
+    function retry(why, delay) {
+        clearTimeout(retryTimer);
+        setStatus('down', why); overlay(why + ' — retrying…');
+        video.removeAttribute('src'); video.load();
+        retryTimer = setTimeout(connect, delay || 3000);
+        // If the feed never started, say why.
+        fetch('/api/viewer/status', { cache: 'no-store' }).then(r => r.json()).then(s => {
+            if (s.error && !video.src) overlay(why + ': ' + s.error);
+        }).catch(() => {});
+    }
+    video.addEventListener('playing', () => {
+        setStatus('live', 'Live'); overlay(null);
+        showSound();
+    });
+    let holding = false;
+    video.addEventListener('loadedmetadata', () => { startedAt = heldAt = Date.now(); });
+    video.addEventListener('waiting', () => {
+        if (holding || !video.buffered.length) return;
+        setStatus('wait', 'Buffering…');
+        if (video.currentTime > 0) { reserve = Math.min(8, reserve + 1.5); lastStall = Date.now(); }
+        hold();
+    });
+    video.addEventListener('error', () => retry('Picture lost'));
+    video.addEventListener('ended', () => {
+        retry('Stream ended', 1500);
+        // Another page may have changed the settings.
+        fetch('/api/viewer/settings', { cache: 'no-store' }).then(r => r.json()).then(apply).catch(() => {});
+    });
+
+    // Stay a steady few seconds behind live, enough to ride out uneven delivery.
+    setInterval(() => {
+        if (!video.src) return;
+        const b = video.buffered, ahead = b.length ? b.end(b.length - 1) - video.currentTime : 0;
+        if (holding) {
+            // Let the reserve build, but never wait on the browser for ever.
+            const waited = (Date.now() - heldAt) / 1000;
+            if ((ahead >= 1.5 && lag() >= reserve) || (ahead > 0.3 && waited > reserve + 2)) {
+                holding = false;
+                play();
+            }
+        } else if (ahead >= 1.5 && lag() > 25) {
+            connect();                      // hopelessly late: start again at live
+        } else {
+            // Catch up by playing slightly fast, if there is plenty to play.
+            if (lag() > reserve + 2.5 && ahead >= 1.5) video.playbackRate = 1.05;
+            else if (lag() < reserve + 0.5 || ahead < 1) video.playbackRate = 1;
+            if (reserve > RESERVE && Date.now() - lastStall > 120000) {
+                reserve = Math.max(RESERVE, reserve - 1.5); lastStall = Date.now();
+            }
+        }
+        if (video.currentTime !== lastTime) { lastTime = video.currentTime; lastProgress = Date.now(); }
+        // Browsers put off loading video in a background tab; that is not a fault.
+        else if (document.hidden) lastProgress = Date.now();
+        else if (Date.now() - lastProgress > 15000) { reserve = RESERVE; retry('No picture'); }
+    }, 500);
+
+    /* ---------- sound ---------- */
+    // Browsers start video silent until the page is clicked, unless they have
+    // learned to trust it. So remember the choice, try, and fall back to muted.
+    let wantSound = false;
+    try { wantSound = localStorage.getItem('viewerSound') === 'on'; } catch (e) { /* no storage */ }
+    function showSound() {
+        $('btnSound').textContent = video.muted ? '🔇 Sound off' : '🔊 Sound on';
+        $('unmute').classList.toggle('hidden', !video.muted);
+        $('unmute').classList.toggle('wanted', video.muted && wantSound);
+    }
+    function play() {
+        video.muted = !wantSound;
+        video.play().catch(e => {
+            if (e.name !== 'NotAllowedError' || video.muted) return;
+            video.muted = true; showSound();
+            video.play().catch(() => {});
+        });
+    }
+    function setSound(on) {
+        wantSound = on;
+        try { localStorage.setItem('viewerSound', on ? 'on' : 'off'); } catch (e) { /* no storage */ }
+        video.muted = !on; showSound();
+        if (!holding && video.src) play();
+    }
+    // Any click or key will do to let the wanted sound through.
+    function gesture() { if (wantSound && video.muted) setSound(true); }
+    $('unmute').addEventListener('click', () => setSound(true));
+    $('btnSound').addEventListener('click', () => setSound(video.muted));
+    document.addEventListener('click', e => { if (!e.target.closest('#btnSound, #unmute')) gesture(); });
+    document.addEventListener('keydown', gesture);
+    $('btnReload').addEventListener('click', connect);
+    function toggleFs() {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else $('screen').requestFullscreen().catch(() => document.body.classList.toggle('fs'));
+    }
+    $('btnFs').addEventListener('click', toggleFs);
+    $('screen').addEventListener('dblclick', toggleFs);
+
+    /* ---------- remote ---------- */
+    async function api(body) {
+        const r = await fetch('/api/viewer/key', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    }
+    function flash(btn, cls) {
+        if (!btn) return;
+        btn.classList.add(cls); setTimeout(() => btn.classList.remove(cls), cls === 'fail' ? 600 : 160);
+    }
+    async function press(name, btn) {
+        btn = btn || document.querySelector(`.k[data-key="${CSS.escape(name)}"]`);
+        flash(btn, 'hit');
+        if (/^\d$/.test(name)) osd(name);
+        try { await api({ key: name }); }
+        catch (e) { flash(btn, 'fail'); toast(name + ': ' + e.message); }
+    }
+    document.querySelectorAll('.k[data-key]').forEach(b =>
+        b.addEventListener('click', () => press(b.dataset.key, b)));
+
+    $('chanForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const v = $('chanInput').value.trim();
+        if (!v) return;
+        osd(v);
+        try { await api({ digits: v }); $('chanInput').value = ''; $('chanInput').blur(); }
+        catch (err) { toast('Channel: ' + err.message); }
+    });
+
+    $('btnRestart').addEventListener('click', async () => {
+        if (!confirm('Restart the Slingbox server? The picture drops for about 10 seconds.')) return;
+        try { await api({ key: 'Restart' }); } catch (e) { /* it dies mid-request, as intended */ }
+        retry('Restarting', 8000);
+    });
+
+    /* ---------- which remote ---------- */
+    let mode = 'station';
+    function setMode(m) {
+        mode = m; localStorage.setItem('viewerRemote', m);
+        $('tabStation').classList.toggle('on', m === 'station');
+        $('tabSling').classList.toggle('on', m === 'sling');
+        $('stationRemote').hidden = m !== 'station';
+        $('remote').hidden = m !== 'sling';
+    }
+    $('tabStation').addEventListener('click', () => setMode('station'));
+    $('tabSling').addEventListener('click', () => setMode('sling'));
+    function setTabs(on) {              // a second remote only if there is a Slingbox
+        $('tabs').hidden = !on;
+        if (!on) {
+            $('stationRemote').hidden = false; $('remote').hidden = true; mode = 'station';
+        } else setMode(localStorage.getItem('viewerRemote') === 'sling' ? 'sling' : 'station');
+    }
+
+    // Station remote keys: the same actions the station's keyboard/IR remote uses
+    // (config/local_remote_config.json), sent to /api/remote/<action>.
+    const stationKeys = {
+        ArrowUp: 'epg_up', ArrowDown: 'epg_down', ArrowLeft: 'epg_left', ArrowRight: 'epg_right',
+        Enter: 'epg_select', PageUp: 'channel_up', PageDown: 'channel_down',
+        Home: 'show_epg', g: 'show_epg', i: 'info', Backspace: 'info', t: 'show_teletext',
+        s: 'toggle_subtitles', m: 'mute_toggle', '+': 'volume_up', '=': 'volume_up', '-': 'volume_down',
+        Escape: 'return_to_schedule',
+    };
+    async function stationAction(action) {
+        try {
+            const r = await fetch('/api/remote/' + encodeURIComponent(action), { method: 'POST' });
+            if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
+        } catch (e) { toast('Station remote: ' + e.message); }
+    }
+    function stationKeydown(e) {
+        if ($('settings').open || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return false;
+        if (/^\d$/.test(e.key)) { osd(e.key); stationAction('digit_' + e.key); return true; }
+        const a = stationKeys[e.key] || stationKeys[e.key.toLowerCase()];
+        if (a) { stationAction(a); return true; }
+        return false;
+    }
+    // Keys pressed while the embedded remote has focus count too.
+    $('stationRemote').addEventListener('load', () => {
+        try {
+            $('stationRemote').contentWindow.document.addEventListener('click', gesture);
+            $('stationRemote').contentWindow.document.addEventListener('keydown', e => {
+                gesture();
+                if (e.key === 'f' || e.key === 'F') { toggleFs(); e.preventDefault(); return; }
+                if (stationKeydown(e)) e.preventDefault();
+            });
+        } catch (e) { /* not same-origin: ignore */ }
+    });
+
+    // Keyboard. Digits typed on the keyboard collect into one channel number.
+    let digitBuf = '', digitTimer = null;
+    const keymap = {
+        ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Enter: 'OK',
+        PageUp: 'Ch+', PageDown: 'Ch-', Escape: 'Exit', Backspace: 'Last',
+        g: 'Guide', m: 'Menu', i: 'Guide', ' ': 'Pause', p: 'Play', r: 'Rec',
+    };
+    document.addEventListener('keydown', e => {
+        if ($('settings').open || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'f' || e.key === 'F') { toggleFs(); e.preventDefault(); return; }
+        if (mode === 'station') { if (stationKeydown(e)) e.preventDefault(); return; }
+        if (/^\d$/.test(e.key)) {
+            digitBuf += e.key; osd(digitBuf); clearTimeout(digitTimer);
+            digitTimer = setTimeout(() => {
+                const v = digitBuf; digitBuf = '';
+                api({ digits: v }).catch(err => toast('Channel: ' + err.message));
+            }, 1200);
+            e.preventDefault(); return;
+        }
+        const k = keymap[e.key] || keymap[e.key.toLowerCase()];
+        if (k && keys[k] !== undefined) { press(k); e.preventDefault(); }
+    });
+
+    /* ---------- which buttons slinger has ---------- */
+    async function loadKeys() {
+        try {
+            const s = await (await fetch('/api/viewer/status', { cache: 'no-store' })).json();
+            if (s.remote_error) { toast(s.remote_error); return; }
+            keys = s.keys || {};
+            document.querySelectorAll('.k[data-key]').forEach(b => {
+                if (b.dataset.key !== 'Restart') b.hidden = !(b.dataset.key in keys);
+            });
+            $('btnRestart').hidden = !('Restart' in keys);
+        } catch (e) { toast('Slingbox server not reachable'); }
+    }
+
+    /* ---------- settings ---------- */
+    function apply(s) {
+        settings = s;
+        const name = s.name || 'Remote viewer';
+        $('title').textContent = name; document.title = name;
+        video.dataset.shape = s.shape;
+        setTabs(!!s.slinger_url);
+        if (s.slinger_url) loadKeys();
+    }
+    $('btnSettings').addEventListener('click', () => {
+        $('setFeed').value = settings.feed_url || ''; $('setName').value = settings.name || '';
+        $('setShape').value = settings.shape || 'auto'; $('setConvert').checked = !!settings.convert;
+        $('setSlinger').value = settings.slinger_url || ''; $('setError').hidden = true;
+        $('settings').showModal();
+    });
+    $('setCancel').addEventListener('click', () => $('settings').close());
+    $('settingsForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        try {
+            const r = await fetch('/api/viewer/settings', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    feed_url: $('setFeed').value, name: $('setName').value, shape: $('setShape').value,
+                    convert: $('setConvert').checked, slinger_url: $('setSlinger').value,
+                }),
+            });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+            $('settings').close(); reserve = RESERVE; apply(j); connect();
+        } catch (err) { $('setError').textContent = err.message; $('setError').hidden = false; }
+    });
+
+    async function start() {
+        try {
+            const r = await fetch('/api/viewer/settings', { cache: 'no-store' });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            apply(await r.json()); connect();
+        } catch (e) { setStatus('down', 'Station not reachable'); setTimeout(start, 4000); }
+    }
+    start();
+})();
+</script>
+</body>
+</html>

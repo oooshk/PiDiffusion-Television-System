@@ -1,0 +1,111 @@
+{
+  "id": "commercial-1970s",
+  "name": "UK commercial channel, 1970s",
+  "description": "A UK regional commercial franchise through the 1970s: a short broadcast day that opens with schools programming, a genuine mid-evening structure hung on the regional news magazine and News at Ten, a tighter IBA advertising ceiling than the decade that followed, and a long overnight closedown.",
+  "era": {
+    "country": "GB",
+    "years": "1970-1979",
+    "channel_type": "commercial_regional"
+  },
+
+  "broadcast_day": {
+    "start": "09:30",
+    "end": "23:30",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "saturday": { "start": "09:00", "end": "00:15" },
+      "sunday":   { "start": "12:00", "end": "23:15" }
+    }
+  },
+
+  "dayparts": [
+    { "name": "schools",        "time_range": "09:30-12:00", "tags": ["kids", "documentary"] },
+    { "name": "daytime",        "time_range": "12:00-14:00", "tags": ["news", "variety"] },
+    { "name": "afternoon",      "time_range": "14:00-16:00", "tags": ["drama", "soap"] },
+    { "name": "kids_afternoon", "time_range": "16:00-17:15", "tags": ["kids", "cartoon"] },
+    { "name": "early_evening",  "time_range": "17:15-18:00", "tags": ["quiz", "variety"] },
+    { "name": "regional_news",  "time_range": "18:00-18:35", "tags": ["local_news"] },
+    { "name": "early_peak",     "time_range": "18:35-19:30", "tags": ["soap", "quiz"] },
+    { "name": "peak",           "time_range": "19:30-22:00", "tags": ["drama", "comedy", "variety"] },
+    { "name": "news_at_ten",    "time_range": "22:00-22:30", "tags": ["national_news"] },
+    { "name": "late_evening",   "time_range": "22:30-23:30", "tags": ["documentary", "drama", "film"] },
+    { "name": "kids_saturday_morning", "time_range": "09:00-12:00", "day": "saturday",
+      "tags": ["kids", "cartoon"] },
+    { "name": "closedown",      "time_range": "23:30-09:30", "tags": [] }
+  ],
+
+  "lineup": [
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:00", "tag": "local_news",
+      "note": "The regional news magazine — the one fixed point every regional station built its early evening around." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "18:35", "tag": "soap",
+      "note": "Early-evening continuing drama, stripped across most weeknights." },
+    { "days": ["monday", "wednesday"],
+      "time": "19:30", "tag": "soap",
+      "note": "Twice-weekly continuing drama — the network's spine for the whole decade." },
+    { "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "22:00", "tag": "national_news",
+      "note": "News at Ten. Running since 1967 and immovable; the evening was scheduled around it, not the other way about." },
+    { "days": ["saturday"], "time": "09:00", "tag": "kids",
+      "note": "Saturday-morning children's television — a mid-decade arrival, not a whole-decade fixture." },
+    { "days": ["sunday"], "time": "22:00", "tag": "film",
+      "note": "The Sunday-night film." }
+  ],
+
+  "advertising": {
+    "enabled": true,
+    "model": "uk_iba",
+    "minutes_per_hour": 6.0,
+    "peak_minutes_per_hour": 7.0,
+    "internal_breaks_per_hour": 2,
+    "break_target_seconds": 120,
+    "break_min_seconds": 60,
+    "break_max_seconds": 165,
+    "spot_seconds_typical": [30, 45],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 5,
+    "min_part_minutes": 9
+  },
+
+  "content_mix": {
+    "film_ratio": 0.20,
+    "programme_ratio": 0.80,
+    "genre_distribution": {
+      "drama": 0.20,
+      "comedy": 0.16,
+      "variety": 0.14,
+      "soap": 0.12,
+      "kids": 0.12,
+      "quiz": 0.10,
+      "documentary": 0.09,
+      "news": 0.07
+    },
+    "film_genre_distribution": {
+      "drama": 0.25,
+      "comedy": 0.20,
+      "western": 0.20,
+      "war": 0.20,
+      "thriller": 0.15
+    }
+  },
+
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "general",
+    "look": "pdtext"
+  },
+
+  "notes": [
+    "Advertising is tighter than the 1980s preset deliberately. The ITA/IBA Code through the 1970s allowed an average of six minutes of advertising per clock hour across the day, with no single hour exceeding seven — the seven-minute average and the slightly higher peak allowance came later. Breaks went at 'natural breaks' inside programmes; spots were commonly 30s with 45s and 60s also sold.",
+    "The short day is the point. Until January 1972 the ITA capped total transmission hours (roughly fifty a week), so weekday mornings were schools programming and there was a genuine afternoon gap in the earliest years of the decade. This preset models the post-1972 shape, which is why it runs continuously from 09:30.",
+    "The mid-evening structure is real and worth preserving: regional news magazine at about 18:00, an early-evening serial around 18:35, peak from 19:30, and News at Ten at 22:00 — fixed since 1967 and the anchor the rest of the evening was cut to fit.",
+    "ORACLE began in 1974, so teletext is a mid-decade arrival rather than a decade-long feature. Subtitling on page 888 only started in trials around 1979-80; for most of this decade 'teletext' means pages of news and listings, not subtitles.",
+    "Simplifications, stated plainly. Sunday's 'closed period' — roughly 18:15-19:15, reserved by agreement for religious programming — is not modelled, because the canonical tag vocabulary has no religious category; that hour falls through to ordinary early-evening output here. The December 1973 to February 1974 three-day-week rule, which forced every channel off at 22:30, is likewise not modelled.",
+    "The dayparts are a composite of the whole decade rather than any one year's published schedule. A 1972 day and a 1979 day differed substantially, particularly in the afternoon."
+  ]
+}

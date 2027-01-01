@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "id": "watershed_18",
+      "when": "rating",
+      "rating": "18",
+      "action": "only_after_time",
+      "time": "21:00"
+    },
+    {
+      "id": "watershed_15",
+      "when": "rating",
+      "rating": "15",
+      "action": "only_after_time",
+      "time": "21:00"
+    },
+    {
+      "id": "kids_saturday_morning",
+      "when": "daypart",
+      "daypart": "kids_saturday_morning",
+      "action": "restrict_to_tag",
+      "target_tag": "kids"
+    },
+    {
+      "id": "national_then_local_news",
+      "when": "after_programme",
+      "programme_tag": "national_news",
+      "action": "play_next_with_tag",
+      "target_tag": "local_news"
+    },
+    {
+      "id": "weekend_bumper",
+      "when": "day",
+      "day": [
+        "saturday",
+        "sunday"
+      ],
+      "action": "insert_bumper_with_tag",
+      "target_tag": "weekend_bumper",
+      "position": "before_programme"
+    }
+  ]
+}

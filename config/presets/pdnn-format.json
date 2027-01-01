@@ -1,0 +1,34 @@
+{
+  "id": "pdnn-format",
+  "name": "PDNN: news round the clock",
+  "brand": "pdnn",
+  "description": "News all day and all night. Every half hour has the headlines, reports, business, sport and the weather, with two short breaks, and a special report of your choosing every three hours. The station gathers, writes and reads the news itself.",
+  "era": {"country": "ZZ", "years": "any", "channel_type": "ready-made"},
+  "broadcast_day": {"start": "00:00", "end": "24:00", "closedown": {"enabled": false, "junction": ""}, "per_day": {}},
+  "picture": "off",
+  "dayparts": [
+    {"name": "overnight", "time_range": "00:00-06:00", "tags": ["news", "documentary"]},
+    {"name": "breakfast", "time_range": "06:00-09:00", "tags": ["news"]},
+    {"name": "daytime", "time_range": "09:00-17:00", "tags": ["news", "documentary"]},
+    {"name": "evening", "time_range": "17:00-24:00", "tags": ["news", "documentary"]}
+  ],
+  "lineup": [],
+  "advertising": {
+    "enabled": true,
+    "model": "ready_made_news",
+    "minutes_per_hour": 7.0,
+    "peak_minutes_per_hour": 7.0,
+    "internal_breaks_per_hour": 4,
+    "break_target_seconds": 100,
+    "break_min_seconds": 60,
+    "break_max_seconds": 120,
+    "spot_seconds_typical": [30, 40],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 4,
+    "min_part_minutes": 5
+  },
+  "content_mix": {"film_ratio": 0.0, "programme_ratio": 1.0, "genre_distribution": {"news": 0.7, "documentary": 0.3}, "film_genre_distribution": {}},
+  "news": {"enabled": true, "breaks": 2, "break_seconds": 100},
+  "teletext": {"enabled": true, "subtitle_page": "888", "set": "news", "look": "bulletin"},
+  "notes": ["The news is made by the station (see the News page), so it needs no programmes in the library. Special reports are files of your own."]
+}

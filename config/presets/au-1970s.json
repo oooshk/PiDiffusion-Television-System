@@ -1,0 +1,124 @@
+{
+  "id": "au-1970s",
+  "name": "Australian commercial channel, 1970s",
+  "description": "'March first into colour': police dramas, serials every weeknight, variety and a great deal of sport at the weekend.",
+  "era": {
+    "country": "AU",
+    "years": "1975-1979",
+    "channel_type": "commercial_metropolitan"
+  },
+  "broadcast_day": {
+    "start": "07:00",
+    "end": "24:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "colour_set",
+  "dayparts": [
+    {
+      "name": "morning",
+      "time_range": "07:00-09:00",
+      "tags": ["cartoon", "kids"]
+    },
+    {
+      "name": "daytime",
+      "time_range": "09:00-16:00",
+      "tags": ["soap", "chat-show", "film"]
+    },
+    {
+      "name": "kids_afternoon",
+      "time_range": "16:00-18:00",
+      "tags": ["kids", "cartoon"]
+    },
+    {
+      "name": "news",
+      "time_range": "18:00-19:00",
+      "tags": ["national_news", "local_news"]
+    },
+    {
+      "name": "early_peak",
+      "time_range": "19:00-19:30",
+      "tags": ["quiz"]
+    },
+    {
+      "name": "prime_time",
+      "time_range": "19:30-22:00",
+      "tags": ["soap", "crime", "drama", "comedy"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-24:00",
+      "tags": ["film", "variety"]
+    },
+    {
+      "name": "weekend_sport",
+      "time_range": "12:00-17:00",
+      "day": "saturday",
+      "tags": ["sport"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "00:00-07:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "16:00",
+      "tag": "kids",
+      "note": "Children's hour, by order from 1979."
+    },
+    {
+      "days": ["sunday"],
+      "time": "20:00",
+      "tag": "film",
+      "note": "The Sunday-night film."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "au_abcb",
+    "minutes_per_hour": 11.0,
+    "peak_minutes_per_hour": 11.0,
+    "internal_breaks_per_hour": 4,
+    "break_target_seconds": 150,
+    "break_min_seconds": 60,
+    "break_max_seconds": 200,
+    "spot_seconds_typical": [30, 60],
+    "min_adverts_per_break": 3,
+    "max_adverts_per_break": 6,
+    "min_part_minutes": 7
+  },
+  "content_mix": {
+    "film_ratio": 0.22,
+    "programme_ratio": 0.78,
+    "genre_distribution": {
+      "drama": 0.2,
+      "soap": 0.16,
+      "comedy": 0.18,
+      "crime": 0.12,
+      "variety": 0.1,
+      "kids": 0.12,
+      "quiz": 0.06,
+      "sport": 0.06
+    },
+    "film_genre_distribution": {
+      "action": 0.25,
+      "comedy": 0.25,
+      "drama": 0.25,
+      "western": 0.1,
+      "thriller": 0.15
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["All of Australia changed to colour on 1 March 1975. The 11 minutes of advertising an hour is the weekday-evening limit brought in in 1967, used here all day.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

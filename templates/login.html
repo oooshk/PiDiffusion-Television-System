@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in — {{ channel_name }}</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: radial-gradient(ellipse at top, #1b2350, #0a0d1f 70%);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8ecff; }
+  form { width: min(360px, 90vw); background: rgba(12, 18, 40, .92); border: 2px solid #ffd600;
+         border-radius: 10px; padding: 28px 26px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  h1 { margin: 0 0 4px; font-size: 1.35rem; }
+  p { margin: 0 0 18px; color: #9aa3c7; font-size: .92rem; }
+  label { display: block; font-size: .85rem; color: #9aa3c7; margin-bottom: 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 6px;
+          border: 1px solid #3a4475; background: #0a0f26; color: #fff; font-size: 1rem; }
+  input:focus { outline: 2px solid #ffd600; border-color: transparent; }
+  button { margin-top: 16px; width: 100%; padding: 11px; border: 0; border-radius: 6px;
+           background: #ffd600; color: #111; font-weight: 700; font-size: 1rem; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .code { font: 700 1.5rem/1.2 ui-monospace, monospace; letter-spacing: .2em; text-align: center; }
+  [hidden] { display: none; }
+  button.link { margin-top: 6px; padding: 6px; background: none; color: #9aa3c7; font-weight: 400; font-size: .88rem; text-decoration: underline; }
+  .err { color: #ff8a80; min-height: 1.3em; margin-top: 10px; font-size: .9rem; }
+  .foot { margin-top: 14px; font-size: .8rem; color: #6f78a0; }
+</style>
+</head>
+<body>
+<form id="f" autocomplete="on">
+  <h1>📺 {{ channel_name }}</h1>
+  <div id="byCode"{% if not totp %} hidden{% endif %}>
+    <p>Open your authenticator app and type the six figures it shows for this station.</p>
+    <label for="code">Code</label>
+    <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000"{% if totp %} autofocus{% endif %}>
+  </div>
+  <div id="byPw"{% if totp %} hidden{% endif %}>
+    <p>This control panel needs the station password.</p>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password"{% if not totp %} autofocus{% endif %}>
+  </div>
+  <button id="go" type="submit">Log in</button>
+  <div class="err" id="err" role="alert"></div>
+  {% if totp %}<button id="swap" class="link" type="button">Use the password instead</button>{% endif %}
+  <div class="foot">Forgotten the password? On the Pi, run <code>venv/bin/python3 scripts/reset_password.py</code>.</div>
+</form>
+<script>
+const $ = (id) => document.getElementById(id);
+const byCode = () => !$('byCode').hidden;
+$('swap')?.addEventListener('click', () => {
+  $('byPw').hidden = !byCode(); $('byCode').hidden = !$('byPw').hidden; $('err').textContent = '';
+  $('swap').textContent = byCode() ? 'Use the password instead' : 'Use a code from the app instead';
+  $(byCode() ? 'code' : 'pw').focus();
+});
+$('code').addEventListener('input', () => {        // the sixth figure presses the button
+  if ($('code').value.replace(/\D/g, '').length === 6 && !$('go').disabled) $('f').requestSubmit();
+});
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('go'), err = $('err');
+  btn.disabled = true; err.textContent = '';
+  try {
+    const next = new URLSearchParams(location.search).get('next') || '/';
+    const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(byCode() ? { code: $('code').value, next } : { password: $('pw').value, next }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { location.href = d.next || '/'; return; }
+    err.textContent = d.error || 'Could not log in';
+    if (byCode()) $('code').select();
+  } catch (x) { err.textContent = 'The station did not answer'; }
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>

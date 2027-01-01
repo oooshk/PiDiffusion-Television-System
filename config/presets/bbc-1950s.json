@@ -1,0 +1,111 @@
+{
+  "id": "bbc-1950s",
+  "name": "BBC Television, 1950s",
+  "description": "One channel, black and white, no adverts: children's programmes at tea time, a pause while they were put to bed, then an evening of plays, panel games and outside broadcasts, and closed by eleven or so.",
+  "era": {
+    "country": "GB",
+    "years": "1946-1959",
+    "channel_type": "public_service"
+  },
+  "broadcast_day": {
+    "start": "15:00",
+    "end": "23:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {
+      "sunday": {
+        "start": "14:00",
+        "end": "23:00"
+      }
+    }
+  },
+  "picture": "mono_405",
+  "dayparts": [
+    {
+      "name": "afternoon",
+      "time_range": "15:00-17:00",
+      "tags": ["documentary", "music"]
+    },
+    {
+      "name": "childrens",
+      "time_range": "17:00-18:00",
+      "tags": ["kids"]
+    },
+    {
+      "name": "toddlers_truce",
+      "time_range": "18:00-19:00",
+      "tags": ["nature", "music", "documentary"]
+    },
+    {
+      "name": "early_evening",
+      "time_range": "19:00-20:00",
+      "tags": ["quiz", "variety", "national_news"]
+    },
+    {
+      "name": "peak",
+      "time_range": "20:00-22:00",
+      "tags": ["drama", "comedy", "variety"]
+    },
+    {
+      "name": "late_evening",
+      "time_range": "22:00-23:00",
+      "tags": ["documentary", "drama"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "23:00-14:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "17:00",
+      "tag": "kids",
+      "note": "Children's television at tea time."
+    }
+  ],
+  "advertising": {
+    "enabled": false,
+    "model": "none",
+    "minutes_per_hour": 0.0,
+    "peak_minutes_per_hour": 0.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 0,
+    "break_min_seconds": 0,
+    "break_max_seconds": 0,
+    "spot_seconds_typical": [],
+    "min_adverts_per_break": 0,
+    "max_adverts_per_break": 0,
+    "min_part_minutes": 0
+  },
+  "content_mix": {
+    "film_ratio": 0.2,
+    "programme_ratio": 0.8,
+    "genre_distribution": {
+      "drama": 0.25,
+      "variety": 0.18,
+      "comedy": 0.15,
+      "documentary": 0.15,
+      "quiz": 0.1,
+      "kids": 0.1,
+      "nature": 0.04,
+      "music": 0.03
+    },
+    "film_genre_distribution": {
+      "comedy": 0.35,
+      "drama": 0.3,
+      "war": 0.15,
+      "adventure": 0.2
+    }
+  },
+  "teletext": {
+    "enabled": false,
+    "subtitle_page": "",
+    "set": "general",
+    "look": "pdtext"
+  },
+  "notes": ["Television came back after the war on 7 June 1946. Between 6 and 7pm there was nothing at all, the 'Toddlers' Truce', until 16 February 1957.", "The shape of the day and the mix of programmes are a sensible reading of the period, not a copy of one station's schedule. Change them as you like."]
+}

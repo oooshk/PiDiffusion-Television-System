@@ -1,0 +1,114 @@
+{
+  "id": "whizzbang-format",
+  "name": "Whizzbang: children's programmes until bedtime",
+  "brand": "whizzbang",
+  "description": "Cartoons at breakfast, quieter programmes for the little ones in the morning, adventures after school, and off the air at seven. The breaks are short, and never in the middle of a programme.",
+  "era": {
+    "country": "ZZ",
+    "years": "any",
+    "channel_type": "ready-made"
+  },
+  "broadcast_day": {
+    "start": "06:00",
+    "end": "19:00",
+    "closedown": {
+      "enabled": true,
+      "junction": "closedown"
+    },
+    "per_day": {}
+  },
+  "picture": "off",
+  "dayparts": [
+    {
+      "name": "breakfast",
+      "time_range": "06:00-09:00",
+      "tags": ["cartoon", "animation"]
+    },
+    {
+      "name": "little_ones",
+      "time_range": "09:00-12:00",
+      "tags": ["kids", "animation"]
+    },
+    {
+      "name": "dinner_time",
+      "time_range": "12:00-13:30",
+      "tags": ["cartoon", "comedy"]
+    },
+    {
+      "name": "afternoon",
+      "time_range": "13:30-15:30",
+      "tags": ["kids", "nature", "family"]
+    },
+    {
+      "name": "after_school",
+      "time_range": "15:30-18:00",
+      "tags": ["adventure", "kids", "cartoon"]
+    },
+    {
+      "name": "bedtime",
+      "time_range": "18:00-19:00",
+      "tags": ["kids"]
+    },
+    {
+      "name": "closedown",
+      "time_range": "19:00-06:00",
+      "tags": []
+    }
+  ],
+  "lineup": [
+    {
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+      "time": "16:00",
+      "tag": "kids",
+      "note": "Straight in from school."
+    },
+    {
+      "days": ["saturday"],
+      "time": "09:00",
+      "tag": "kids",
+      "note": "Saturday morning."
+    },
+    {
+      "days": ["sunday"],
+      "time": "14:00",
+      "tag": "film",
+      "note": "A family film on Sunday."
+    }
+  ],
+  "advertising": {
+    "enabled": true,
+    "model": "ready_made_children",
+    "minutes_per_hour": 4.0,
+    "peak_minutes_per_hour": 4.0,
+    "internal_breaks_per_hour": 0,
+    "break_target_seconds": 60,
+    "break_min_seconds": 30,
+    "break_max_seconds": 75,
+    "spot_seconds_typical": [15, 30],
+    "min_adverts_per_break": 2,
+    "max_adverts_per_break": 4,
+    "min_part_minutes": 0
+  },
+  "content_mix": {
+    "film_ratio": 0.06,
+    "programme_ratio": 0.94,
+    "genre_distribution": {
+      "kids": 0.42,
+      "cartoon": 0.36,
+      "animation": 0.12,
+      "adventure": 0.06,
+      "nature": 0.04
+    },
+    "film_genre_distribution": {
+      "family": 0.6,
+      "animation": 0.4
+    }
+  },
+  "teletext": {
+    "enabled": true,
+    "subtitle_page": "888",
+    "set": "children",
+    "look": "playtime"
+  },
+  "notes": ["Four minutes of adverts an hour, a minute at a time, and only between programmes.", "The station does not know what an advert is for: keep the ones that are not for children out of this channel's advert folder."]
+}

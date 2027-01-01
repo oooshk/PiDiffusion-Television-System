@@ -1,0 +1,42 @@
+{
+  "enabled": true,
+  "within_programme_breaks": true,
+  "break_target_seconds": 150,
+  "min_adverts_per_break": 2,
+  "max_adverts_per_break": 8,
+  "use_bumpers": true,
+  "lead_in_ident": true,
+  "min_part_minutes": 5,
+  "slot_adverts": 3,
+  "blackout_enabled": true,
+  "blackout_seconds": 0.5,
+  "voiceover_enabled": true,
+  "coming_up_next_enabled": true,
+  "evening_promo_enabled": true,
+  "evening_promo_start": "17:00",
+  "evening_promo_end": "21:30",
+  "evening_promo_count": 3,
+  "closedown_teletext_enabled": true,
+  "breaks_by_duration": [
+    {
+      "breaks": 0,
+      "max_minutes": 20
+    },
+    {
+      "breaks": 1,
+      "max_minutes": 35
+    },
+    {
+      "breaks": 2,
+      "max_minutes": 55
+    },
+    {
+      "breaks": 3,
+      "max_minutes": 80
+    },
+    {
+      "breaks": 4,
+      "max_minutes": 9999
+    }
+  ]
+}

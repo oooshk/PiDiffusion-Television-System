@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same handset as static/icons/remote-*.png and the same palette as
+     templates/remote.html, drawn as a vector so one file covers every screen
+     density instead of five PNGs that go stale independently.
+
+     Adaptive-icon geometry: the viewport is 108x108 but a launcher may crop
+     to any shape it likes, and only the centre 72x72 is guaranteed to
+     survive. The handset is kept inside 40..68 x 28..80 for that reason —
+     it looks slightly small in the editor and correct on a phone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Hairline edge (the page's `line` colour), so the case reads as an object rather than a
+         hole punched in the background at launcher size. -->
+    <path
+        android:fillColor="#34343E"
+        android:pathData="M45.7,27.2 H62.3 A6.5,6.5 0 0 1 68.8,33.7 V74.3 A6.5,6.5 0 0 1 62.3,80.8 H45.7 A6.5,6.5 0 0 1 39.2,74.3 V33.7 A6.5,6.5 0 0 1 45.7,27.2 Z" />
+
+    <!-- The case (the page's `case` colour). -->
+    <path
+        android:fillColor="#1C1C22"
+        android:pathData="M46,28 H62 A6,6 0 0 1 68,34 V74 A6,6 0 0 1 62,80 H46 A6,6 0 0 1 40,74 V34 A6,6 0 0 1 46,28 Z" />
+
+    <!-- The readout (the page's `accent` colour). The only saturated area, so it is what the
+         eye lands on in a tray of grey icons. -->
+    <path
+        android:fillColor="#4EA1FF"
+        android:pathData="M45,32 H63 A2,2 0 0 1 65,34 V42 A2,2 0 0 1 63,44 H45 A2,2 0 0 1 43,42 V34 A2,2 0 0 1 45,32 Z" />
+
+    <!-- Standby (the page's `red`), in the colour every set used for it. -->
+    <path
+        android:fillColor="#D9483B"
+        android:pathData="M51.2,50 A2.8,2.8 0 1 0 56.8,50 A2.8,2.8 0 1 0 51.2,50 Z" />
+
+    <!-- Three columns of keys (the page's `muted`) — enough to say "keypad", no more. -->
+    <path
+        android:fillColor="#8D8D9C"
+        android:pathData="M44.2,57 A2.8,2.8 0 1 0 49.8,57 A2.8,2.8 0 1 0 44.2,57 Z
+                          M51.2,57 A2.8,2.8 0 1 0 56.8,57 A2.8,2.8 0 1 0 51.2,57 Z
+                          M58.2,57 A2.8,2.8 0 1 0 63.8,57 A2.8,2.8 0 1 0 58.2,57 Z
+                          M44.2,64 A2.8,2.8 0 1 0 49.8,64 A2.8,2.8 0 1 0 44.2,64 Z
+                          M51.2,64 A2.8,2.8 0 1 0 56.8,64 A2.8,2.8 0 1 0 51.2,64 Z
+                          M58.2,64 A2.8,2.8 0 1 0 63.8,64 A2.8,2.8 0 1 0 58.2,64 Z
+                          M44.2,71 A2.8,2.8 0 1 0 49.8,71 A2.8,2.8 0 1 0 44.2,71 Z
+                          M51.2,71 A2.8,2.8 0 1 0 56.8,71 A2.8,2.8 0 1 0 51.2,71 Z
+                          M58.2,71 A2.8,2.8 0 1 0 63.8,71 A2.8,2.8 0 1 0 58.2,71 Z" />
+</vector>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Unbranded, to match the web manifest: a handset has no station
+         written on it. -->
+    <string name="app_name">Remote</string>
+    <string name="setup_title">Station address</string>
+    <string name="shortcut_settings">Station address</string>
+
+    <string name="setup_blurb">Where the station answers on your home network. The app opens its remote page full screen.</string>
+    <string name="setup_hint">192.168.1.10 or 192.168.1.10:8080</string>
+    <string name="setup_find">Find station</string>
+    <string name="setup_save">Save</string>
+    <string name="setup_searching">Looking for the station…</string>
+    <string name="setup_found">Found the station at %1$s</string>
+    <!-- Names the network that was actually searched: if the phone is on a
+         guest SSID, that number is the whole explanation, and without it this
+         message is indistinguishable from the station being switched off.
+         Says "type it in and save anyway" because the sweep can be wrong and
+         the address box cannot. -->
+    <string name="setup_not_found">Nothing answered on this phone\'s network (%1$s). If you know the station\'s address, type it in and press Save anyway — this search can miss it, the address cannot.</string>
+    <string name="setup_mobile_data">This phone is on mobile data, not Wi-Fi. The station is on your home network, so nothing here can reach it until Wi-Fi is on.</string>
+    <string name="setup_no_wifi">This phone has no network address, so there is nothing to search. Connect to your home Wi-Fi first.</string>
+    <string name="setup_empty">Enter an address first.</string>
+
+    <string name="error_title">Can\'t reach the station</string>
+    <string name="error_body">Nothing answered at %1$s.\n\nIf the Pi\'s address has changed, set it again below.</string>
+    <string name="error_retry">Try again</string>
+    <string name="error_settings">Station address</string>
+</resources>
