@@ -2450,6 +2450,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         # already-updated value and every switch prints "Channel change: 2 -> 2".
         from_number, pressed = self._channel_number, time.time()
         self._switch_seq = seq = getattr(self, "_switch_seq", 0) + 1
+        self._tuning = True
         import channel_change
         style = "keep" if handing_over else channel_change.load()["mode"]
         static = _ensure_static_clip()
@@ -2484,6 +2485,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                     tuner.opaque.wait(3.0)      # nothing may change behind it before that
                 if self._switch_seq != seq:
                     return                      # pressed again: that one lands now
+                if tuner is not None:
+                    self._clear_dog()           # the old channel's logo goes while the snow hides it
                 # Only drop OUR interlude. An operator who hit teletext or Off
                 # Air during the snow means it, and their hold outranks ours.
                 #
@@ -2518,6 +2521,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                                 chan["number"], time.time() - pressed, style)
                 if self._switch_seq != seq:
                     return
+                self._tuning = False            # the picture is up: everything else may have the Pi
                 self._after_landing()
                 if tuner is not None:
                     self._picture_moving(seq)
@@ -2535,8 +2539,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 logger.exception("Channel landing failed")
                 self._hide_channel_osd()
             finally:
-                if tuner is not None and self._switch_seq == seq:
-                    tuner.land()        # whatever happened, the snow comes off
+                if self._switch_seq == seq:
+                    self._tuning = False
+                    if tuner is not None:
+                        tuner.land()    # whatever happened, the snow comes off
         threading.Thread(target=_land, daemon=True, name="channel-switch").start()
         logger.info("Channel change: %s -> %s '%s'", from_number,
                     chan["number"], chan["name"])
@@ -2732,6 +2738,31 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         self._slack_recent = []
         # The pool is built once the new channel is on screen: see _after_landing.
 
+    _tuning = False             # a channel button was pressed and its picture is not up yet
+    _TUNING_MAX_SECONDS = 25.0
+
+    def _once_tuned(self, work, name: str) -> None:
+        """Do `work` now, or, while a channel is being changed, when its picture is up.
+
+        A dozen jobs for the next junction used to start before the new channel's
+        file was opened, and took the Pi from it: 9 of the 18 seconds TVS took at
+        22:43 on 1 January 2027. Dropped if the channel is changed again."""
+        if not self._tuning:
+            work()
+            return
+        gen, until = self._channel_gen, time.time() + self._TUNING_MAX_SECONDS
+
+        def later():
+            while self._tuning and time.time() < until:
+                if self._stop.wait(0.2):
+                    return
+            if self._channel_gen == gen and not self._stop.is_set():
+                try:
+                    work()
+                except Exception:  # noqa: BLE001 — every one of them can be made later
+                    logger.exception("Could not start %s after the channel change", name)
+        threading.Thread(target=later, daemon=True, name=name).start()
+
     def _after_landing(self) -> None:
         """Start the new channel's gap-filling pool, for the same reason run()
         does at startup: the first gap shouldn't find it empty. Not at the
@@ -2740,12 +2771,13 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             self._slack_candidates()
         except Exception:  # noqa: BLE001
             logger.debug("Could not start the slack-fill pool build after a channel switch", exc_info=True)
+        self._make_holder()
 
     def channel_info(self) -> dict:
         """What's on air, channel-wise — for /api/channels and the UI chrome."""
         try:
             import channels
-            return {"current": self._channel_number,
+            return {"current": self._channel_number, "tuning": self._tuning,
                     "channels": channels.list_channels()}
         except Exception:  # noqa: BLE001
             return {"current": self._channel_number, "channels": []}
@@ -7260,7 +7292,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 # The designated Producer 'holder' card (or the ident/test-card
                 # fallback) as an explicit sequence step — the same picture the
                 # junction uses to cover a build, placeable on its own.
-                f, _what = self._holder_file("programme_junction")
+                f, _what = self._holder_file("programme_junction", wait=120.0)
                 return [f] if f else []
             if stype == "standby":
                 # Low-power "illusion of TV off": a frozen black frame or a
@@ -7786,6 +7818,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             out.append(min(max(v, -1.0), 1.0) if v == v else 0.0)
         return tuple(out)
 
+    # The last few channels' logos, ready drawn, so that going back to one is at once.
+    _dog_kept: Dict[tuple, tuple] = {}
+    _DOG_KEEP, _DOG_KEEP_BYTES = 10, 12_000_000
+
     def _prepare_dog_frames(self, gc: dict, sw: int, sh: int):
         """Decode the DOG image into raw BGRA overlay frame(s), sized/positioned
         per the graphics config; cached so it's only rebuilt when something
@@ -7811,6 +7847,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             return None
         if getattr(self, "_dog_key", None) == key:
             return self._dog_prepared
+        kept = self._dog_kept.get(key)
+        if kept:                # another channel's, or this one's from before
+            self._dog_prepared, self._dog_key = kept, key
+            return kept
         try:
             from PIL import Image, ImageSequence
             scale = float(gc.get("dog_scale") or 0.12)
@@ -7847,6 +7887,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             w, h = im.size
             self._dog_prepared = (at_x, at_y, w, h, frames)
             self._dog_key = key
+            if len(frames) * w * h * 4 <= self._DOG_KEEP_BYTES:
+                self._dog_kept = dict([*self._dog_kept.items(), (key, self._dog_prepared)][-self._DOG_KEEP:])
             return self._dog_prepared
         except Exception:  # noqa: BLE001
             logger.exception("DOG image prepare failed")
@@ -11792,6 +11834,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         # Pi, and the moment it is wanted — a power cut, the shares not back —
         # is the worst possible moment to spend that. Touches nothing on the
         # network, so it builds fine during exactly the outage it is for.
+        self._make_holder()
         threading.Thread(target=self._prebuild_offline_card, daemon=True,
                          name="offline-card").start()
         # Warm the guide's caches — fonts, the schedule parse — off to one
@@ -12292,29 +12335,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 self._pending_next_title = next_title   # for the coming-up aston
                 self._note_next_programme(slots, idx)   # "before programmes tagged…"
                 if not rolling:
-                    self._prime_vo_async(next_title)
-                    self._prime_evening_promo_async(slots, idx)
-                    # #2: pre-build the NEXT programme_junction's "coming up" slides
-                    # now, while this programme plays, so that junction's build is a
-                    # set of cache hits rather than cold TTS on the critical path.
-                    self._prime_junction_slides_async(slots, idx)
-                    # Same background-priming treatment for the other junction
-                    # step types that can appear in a sequence (now-next,
-                    # tomorrow, ident-vo, closedown) — each falls back to
-                    # building synchronously, exactly as before, if its prime
-                    # hasn't finished in time.
-                    self._prime_now_next_async(slots, idx)
-                    self._prime_tomorrow_async()
-                    self._prime_ident_vo_async(next_title)
-                    self._prime_junction_card_async(next_title)
-                    self._prime_clock_reel_async(slots, idx)
-                    self._prime_closedown_async(slots, idx)
-                    self._prime_closedown_clock_async(slots, idx)
-                    # Weather was the one continuity line with no primer, so a
-                    # forecast card was always cold TTS at the junction — which,
-                    # now that a late line is dropped rather than waited for, meant
-                    # a silent forecast (reported 2026-08-05).
-                    self._prime_weather_async()
+                    self._once_tuned(lambda slots=slots, idx=idx, title=next_title:
+                                     self._prime_next(slots, idx, title), "prime-next")
                 if files:
                     self._now = {"title": slot.get("title") or slot.get("type"),
                                  "type": slot.get("type")}
@@ -12466,6 +12488,13 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                                 # the junction never happened, so don't let the
                                 # mark suppress a later attempt at it.
                                 self._junction_aired_for = None
+                                if initial and _now_secs() >= nxt:
+                                    # Tuned in just before it, and its time has gone: the
+                                    # programme, not a second try at the junction (33
+                                    # seconds of holding card, 1 January 2027, 23:00).
+                                    logger.info("Tuned in too late for the junction into '%s': on "
+                                                "with the programme", (nxt_slot.get("title") or "")[:50])
+                                    intro_handled = True
                         else:
                             # This branch gets no tail budget of its own — it
                             # simply plays whatever room the outgoing programme
@@ -12551,6 +12580,32 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             # day's slots exhausted (e.g. rolled past midnight) — recompute
         self._running = False
         self.mpv.stop()
+
+    def _prime_next(self, slots: List[dict], idx: int, next_title: Optional[str]) -> None:
+        """Start making what the junction after slot `idx` will need."""
+        self._prime_vo_async(next_title)
+        self._prime_evening_promo_async(slots, idx)
+        # #2: pre-build the NEXT programme_junction's "coming up" slides
+        # now, while this programme plays, so that junction's build is a
+        # set of cache hits rather than cold TTS on the critical path.
+        self._prime_junction_slides_async(slots, idx)
+        # Same background-priming treatment for the other junction
+        # step types that can appear in a sequence (now-next,
+        # tomorrow, ident-vo, closedown) — each falls back to
+        # building synchronously, exactly as before, if its prime
+        # hasn't finished in time.
+        self._prime_now_next_async(slots, idx)
+        self._prime_tomorrow_async()
+        self._prime_ident_vo_async(next_title)
+        self._prime_junction_card_async(next_title)
+        self._prime_clock_reel_async(slots, idx)
+        self._prime_closedown_async(slots, idx)
+        self._prime_closedown_clock_async(slots, idx)
+        # Weather was the one continuity line with no primer, so a
+        # forecast card was always cold TTS at the junction — which,
+        # now that a late line is dropped rather than waited for, meant
+        # a silent forecast (reported 2026-08-05).
+        self._prime_weather_async()
 
     def _play_hold(self):
         """Loop the current Control Desk hold until it's replaced by another
@@ -12838,7 +12893,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             if i == 0 and first_offset > 1:
                 self._open_at(path, first_offset)
             else:
-                self._joining = False
+                self._first_file()
                 self.mpv.loadfile(path)
             self._set_dog(programme)   # (re)apply the corner logo over this file
             # hold on this file until it ends, or it's time for the next slot
@@ -14188,7 +14243,39 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             except Exception:  # noqa: BLE001
                 pass
 
-    def _holder_file(self, moment: str) -> Tuple[Optional[str], str]:
+    _holders: Dict[int, str] = {}       # {channel: its holder card, made}
+    _holder_jobs: Dict[int, threading.Thread] = {}
+    _HOLDER_WAIT_SECONDS = 1.5
+
+    def _make_holder(self, wait: float = 0.0) -> Optional[str]:
+        """This channel's designated holder card, if it is made or can be had in `wait` seconds.
+
+        It is what covers a wait, so it must never be waited for itself. Drawn where it
+        was needed, Nightwave's took 35 seconds of black (1 January 2027, 22:59). Made in
+        the background instead, at each change of channel; what was made last is used
+        while a card that has been changed since is drawn again."""
+        number = getattr(self, "_channel_number", 0)
+        job = self._holder_jobs.get(number)
+        if job is None or not job.is_alive():
+            def work():
+                try:
+                    import channels
+                    import producer
+                    with channels.scoped(number or None):
+                        m = producer.render_for_context("holder", {}, _RENDER_CACHE_DIR)
+                        f = self._manifest_to_file(m) if m else None
+                    self._holders = {**self._holders, number: f}
+                except Exception:  # noqa: BLE001 — a holder render must never sink the junction
+                    logger.exception("Holder card render failed; falling back to a blank screen")
+            job = threading.Thread(target=work, daemon=True, name="holder-card")
+            self._holder_jobs = {**self._holder_jobs, number: job}
+            job.start()
+        if wait:
+            job.join(wait)
+        f = self._holders.get(number)
+        return f if f and self._safe_exists(f) else None
+
+    def _holder_file(self, moment: str, wait: float = _HOLDER_WAIT_SECONDS) -> Tuple[Optional[str], str]:
         """The holding picture shown while a junction sequence builds (and during
         any mid-sequence wait). Order of preference:
           1. the user's designated Producer 'holder' card (Producer → tick
@@ -14217,14 +14304,9 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
 
         Returns (file, description) so the caller can say what went up.
         """
-        try:
-            import producer
-            m = producer.render_for_context("holder", {}, _RENDER_CACHE_DIR)
-            f = self._manifest_to_file(m) if m else None
-            if f:
-                return f, "designated Producer holder card"
-        except Exception:  # noqa: BLE001 — a holder render must never sink the junction
-            logger.exception("Holder card render failed; falling back to a blank screen")
+        f = self._make_holder(wait)
+        if f:
+            return f, "designated Producer holder card"
         if moment != "closedown":
             # Ten seconds is plenty: the caller loops it, and a longer clip is
             # only a bigger file to seek around in.
@@ -14288,7 +14370,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         if pick and pick[0] == moment and pick[1] and self._safe_exists(pick[1]):
             return pick[1], pick[2]
         f, what = self._holder_file(moment)
-        self._holder_pick = (moment, f, what) if f else None
+        # (A blank shown only until the card is made is not kept to.)
+        making = self._holder_jobs.get(getattr(self, "_channel_number", 0))
+        self._holder_pick = (moment, f, what) if f and not (
+            "blank" in what and making is not None and making.is_alive()) else None
         return f, what
 
     def _ensure_junction_holder(self, moment: str, reason: str = "waiting for the next step to build") -> None:
@@ -15583,6 +15668,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                     self._log_step_air(holder, {"type": "ident", "title": f"Holding: {what}"},
                                        time.time(), "holding (sequence building)", finished=False)
                     self._holder_logged_at = time.time()
+                    self._first_file()
                     self.mpv.loadfile(holder)
                     self.mpv.command("set_property", "loop-file", "inf")
         except Exception:  # noqa: BLE001 — never let the holding-frame cost us the sequence
@@ -16107,6 +16193,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                     try:
                         item = q.get(timeout=1.0)
                     except _queue.Empty:
+                        if self._holder_pick is None and (moment != "break" or played > 0):
+                            self._ensure_junction_holder(moment, reason="the card for it is made now")
                         continue
                 waited = time.time() - waited_from
                 if item is None:
@@ -17525,13 +17613,22 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             time.sleep(0.1)
         return False
 
+    def _first_file(self) -> bool:
+        """Whether the file about to be loaded is the first of a channel just changed to.
+        If it is, the last channel's logo comes off here: the new one is not put up until
+        it is drawn, and TVS's has 31 frames (1 January 2027: Nightwave's stayed on it)."""
+        joining, self._joining = getattr(self, "_joining", False), False
+        if joining:
+            self._clear_dog()
+        return joining
+
     def _open_at(self, path: str, at: float) -> None:
         """Load `path` and have it playing from `at`.
 
         A new channel's first file is opened AT the place, because the old
         channel may still be on screen: opened at the beginning and then moved,
         it showed the start of the programme for a moment first."""
-        joining, self._joining = getattr(self, "_joining", False), False
+        joining = self._first_file()
         self.mpv.loadfile(path, **({"start": at} if joining and at > 0.5 else {}))
         if at > 0.5:
             self._seek_when_ready(at, opened_there=joining)

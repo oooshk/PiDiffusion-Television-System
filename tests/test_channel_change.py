@@ -208,3 +208,75 @@ def test_the_new_picture_is_the_one_waited_for():
     assert p._new_picture_up(6, 1)
     assert not p._new_picture_up(7, 1), "nothing has been loaded since"
     assert not p._new_picture_up(6, 2), "another press has taken over"
+
+
+# ---- the time a change takes, and what is left of the old channel ----
+def changing():
+    p = held(False)
+    p.mpv.get.return_value = 600.2
+    p._channel_gen, p._channel_number, p._tuning = 1, 3, True
+    p._clear_dog = mock.Mock()
+    return p
+
+
+def test_the_old_logo_goes_with_the_old_picture():
+    p = changing()
+    p._joining = True
+    p._open_at("/film.mkv", 600.0)
+    p._clear_dog.assert_called_once_with()
+    p._open_at("/film.mkv", 900.0)
+    p._clear_dog.assert_called_once_with()
+
+
+def test_the_next_junction_is_not_begun_until_the_picture_is_up():
+    p, done = changing(), threading.Event()
+    p._once_tuned(done.set, "x")
+    assert not done.wait(0.5)
+    p._tuning = False
+    assert done.wait(2)
+    done.clear()
+    p._once_tuned(done.set, "x")
+    assert done.is_set(), "at once when nothing is being changed"
+
+
+def test_it_is_dropped_if_the_channel_is_changed_again():
+    p, done = changing(), threading.Event()
+    p._once_tuned(done.set, "x")
+    p._channel_gen, p._tuning = 2, False
+    assert not done.wait(0.6)
+
+
+def holder(monkeypatch, tmp_path, draw):
+    import producer
+    p = changing()
+    p._holder_pick, p._safe_exists = None, lambda f: True
+    p._manifest_to_file = lambda m: m
+    monkeypatch.setattr(producer, "render_for_context", draw)
+    monkeypatch.setattr(dp, "_ensure_blackout_clip", lambda s: "/black.mp4")
+    return p
+
+
+def test_a_holding_card_is_never_waited_for(monkeypatch, tmp_path):
+    go, drawn = threading.Event(), []
+
+    def slow(*a, **k):
+        go.wait(5)
+        drawn.append(1)
+        return "/card.mp4"
+    p = holder(monkeypatch, tmp_path, slow)
+    began = time.time()
+    assert p._holder_file("programme_junction", wait=0.2) == ("/black.mp4", "a blank screen")
+    assert time.time() - began < 1
+    p._sticky_holder_file("programme_junction")
+    assert p._holder_pick is None, "the blank is not kept to: the card is coming"
+    go.set()
+    p._holder_jobs[3].join(2)
+    assert p._sticky_holder_file("programme_junction")[0] == "/card.mp4" and p._holder_pick
+    assert p._holder_file("programme_junction")[0] == "/card.mp4"
+
+
+def test_a_station_with_no_holding_card_keeps_its_blank(monkeypatch, tmp_path):
+    p = holder(monkeypatch, tmp_path, lambda *a, **k: None)
+    assert p._sticky_holder_file("programme_junction")[0] == "/black.mp4" and p._holder_pick
+    p._channel_number = 4
+    assert p._holders.get(4) is None, "one channel's card is never another's"

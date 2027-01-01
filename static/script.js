@@ -8019,7 +8019,27 @@ function editedChannel() {
     return channelList.some(c => c.number === editingChannel) ? editingChannel : currentChannel;
 }
 
+// A reload asks the station for about ninety things at once. Sent the moment a
+// channel was changed, they kept its picture waiting: 18 seconds instead of 4
+// (1 January 2027). So it waits until the television has the new picture. What
+// was on the page is the old channel's, so nothing on it can be pressed meanwhile
+// but the channel buttons.
+let reloadWaiting = false;
+async function reloadOnceTuned() {
+    if (reloadWaiting) return;
+    reloadWaiting = true;
+    document.querySelectorAll('.main .panel').forEach(p => { if (!p.querySelector('#cdChannelRow')) p.inert = true; });
+    const until = Date.now() + 25000;
+    do {
+        await new Promise(done => setTimeout(done, 1000));
+        const r = await api('/api/channels');
+        if (!r.error && !r.tuning) break;
+    } while (Date.now() < until);
+    location.reload();
+}
+
 async function loadChannels() {
+    if (reloadWaiting) return;
     const r = await api('/api/channels');
     if (r.error) return;
     const wasOnAir = currentChannel;
@@ -8032,7 +8052,7 @@ async function loadChannels() {
     // showing Channel A after a switch to Channel B (reported 2026-12-09).
     if (wasOnAir !== null && wasOnAir !== currentChannel && editingChannel === null) {
         stashTabForReload();
-        location.reload();
+        reloadOnceTuned();
         return;
     }
     // A channel picked for editing and since deleted (or a stale localStorage
@@ -8186,7 +8206,7 @@ async function switchToChannel(number) {
     // missed showing the old station's data, which is exactly the kind of
     // fault you only find weeks later. Channel changes are rare; a reload is
     // cheap and provably complete.
-    setTimeout(() => location.reload(), 700);
+    reloadOnceTuned();
 }
 
 let channelFolders = {};   // {source: [relative dir, ...]}, from /api/channels/folders

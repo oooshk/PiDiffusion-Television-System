@@ -5310,6 +5310,7 @@ def api_channels():
     listed = [{**c, 'default': channels.is_default(c['number']), 'dial': channel_share.host(c['number']), 'news': desk.on(c['number'])}
               for c in channels.list_channels()]
     out = {'channels': listed, 'current': channels.current_number()}
+    out['tuning'] = bool(getattr(direct_player, '_tuning', False))     # its picture is not up yet
     # The engine is the authority on what is ACTUALLY on air — the registry
     # only records what was last asked for, and the two differ for the moment
     # a switch is in flight.

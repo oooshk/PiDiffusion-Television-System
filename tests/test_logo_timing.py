@@ -56,6 +56,15 @@ class Logo(unittest.TestCase):
         ims[0].save(path, **({} if frames == 1 else dict(save_all=True, append_images=ims[1:], duration=20, loop=0)))
         return path
 
+    def test_a_logo_drawn_once_is_ready_the_next_time(self):
+        """Going back to a channel: 31 frames of TVS's were drawn again each time."""
+        one, two = self.gc, {**self.gc, "dog_image": self.image(3)}
+        first = self.p._prepare_dog_frames(one, 1920, 1080)
+        other = self.p._prepare_dog_frames(two, 1920, 1080)
+        self.assertIs(self.p._prepare_dog_frames(one, 1920, 1080), first)
+        self.assertIs(self.p._prepare_dog_frames(two, 1920, 1080), other)
+        self.assertEqual(len(other[4]), 3)
+
     def on(self):
         """Is the logo up, going by the last thing mpv was told?"""
         last = [c for c in self.p.mpv.calls if c[0] in ("overlay-add", "overlay-remove")]
