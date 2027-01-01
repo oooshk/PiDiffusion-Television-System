@@ -1,0 +1,36 @@
+# The station with an AI writer on the same machine, put on a blank computer with install.sh.
+name: AI writer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['local_writer.py', '.github/workflows/ai-writer.yml', '.github/ai_writer.py']
+
+permissions:
+  contents: read
+
+jobs:
+  writer:
+    if: github.repository == 'oooshk/PiDiffusion-Television-System'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        how: [here, container]
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.how }} on ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Install it with an AI writer
+        run: |
+          mkdir -p ~/films && cd ~
+          wget -q https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh
+          if [ "${{ matrix.how }}" = container ]; then bash install.sh --container --media ~/films --with ai --yes; else bash install.sh --with ai --yes; fi
+      - name: Have it write
+        run: |
+          cd ~/retro-tv-station
+          if [ "${{ matrix.how }}" = container ]; then docker exec -w /station pidiffusion /opt/venv/bin/python .github/ai_writer.py 8080; else venv/bin/python .github/ai_writer.py 80; fi
+      - name: The logs
+        if: always()
+        run: cd ~/retro-tv-station; tail -n 25 logs/local_writer.log; grep -i "writer" logs/tvstation.log | tail -n 25; grep -A20 Traceback logs/tvstation.log | tail -n 40 || true
