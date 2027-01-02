@@ -126,6 +126,11 @@ rather not hear about.
 > The stories and pictures belong to whoever published them. This is for watching at
 > home: don't put the channel on the internet for other people.
 
+How long a report can be depends on whether the feed's own site lets the station read the
+article. The BBC, the Evening Standard, Euronews, CBS and NPR do. Sky News and The Guardian turn
+it away, so their reports are made from the line or two in the feed. ITV News gives no feed that
+answers, and CNN's have not had a new story in years.
+
 ## Newsreaders
 
 Choose up to three, and how they present:
@@ -215,6 +220,7 @@ section, until the day you choose.
 | **If the next half hour isn't ready** | Repeat the last one until it is, repeat it once and then show the stand-by cards, or go straight to the cards. They count down to the news. One that is finished late still goes out, at the next half hour. Only what has been on while the channel was being watched counts as shown: turn over to it, and the last news there is starts at once |
 | **Keep making the news** | Even when another channel is being watched. Without it the news is only made again every three hours until you turn over to it |
 | **Share reports of sport** | If you have a sports channel as well. See [A sports channel](#a-sports-channel) |
+| **Clear out all the news** | Throws out every story, report, recording and picture the channel has made, and starts again. It asks first, and cannot be undone. Your settings, your own stories and your special reports are kept, and so is the programme that is on, until the next new one. The first one after it is mostly news in brief: the reports take an hour or two to build up |
 
 ## How it works with your other channels
 

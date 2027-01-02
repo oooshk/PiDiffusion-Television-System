@@ -1076,6 +1076,34 @@ def tidy(number: int, now: Optional[float] = None) -> None:
                 continue
 
 
+def clear(number: int, now: Optional[datetime] = None) -> int:
+    """Throw out all the news a channel has made and gathered, and start again. How many reports
+    went. What the owner made or chose is kept: the settings, their own stories and their films.
+    So is the half hour that is on, with what it is made of, or there would be nothing to see
+    until the first new one. Only names made here are touched, as in tidy()."""
+    home, start = desk.home(number), stem(now or datetime.now())
+    eds = editions(number)
+    on = next((e for e in eds if e["at"] <= start), None)
+    kept = {Path(p["path"]).name for p in (on or {}).get("pieces") or []}
+    desk._write(home / "stories.json", {"at": 0, "items": []})
+    for name in ("shown.json", "own.json"):
+        (home / name).unlink(missing_ok=True)
+    for f in (home / "editions").glob("????-??-??_????.*"):
+        if f.suffix in (".mkv", ".srt", ".json") and f.stem != (on or {}).get("at"):
+            f.unlink(missing_ok=True)
+    gone = 0
+    for what in ("films", "voice", "pics"):
+        for f in (home / what).glob("*"):
+            if re.fullmatch(r"[0-9a-f]{20}\.(mkv|wav|jpg)", f.name) and f.name not in kept:
+                f.unlink(missing_ok=True)
+                gone += what == "films"
+    if on:
+        _stand_by(number, Path(on["file"]))
+    _making.pop(number, None)
+    logger.info("News: channel %s was cleared out: %d films", number, gone)
+    return gone
+
+
 # ----------------------------------------------------------------- round the clock
 def tick(number: int, now: datetime, on_air: bool, stop: Callable[[], bool] = lambda: False) -> bool:
     """One piece of work for a news channel, the most wanted first. False if there is none."""

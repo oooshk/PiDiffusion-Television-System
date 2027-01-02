@@ -400,8 +400,11 @@ async function loadSchedule() {
         if (live !== currentDay) {
             currentDay = live;
             rundownDay = live;
-            document.querySelectorAll('.day-tab').forEach(
+            document.querySelectorAll('.day-tab[data-day]').forEach(
                 t => t.classList.toggle('active', t.dataset.day === currentDay));
+            // The Rundown may be open already, as it is after a change of channel, and
+            // showing the calendar day's: it said Friday over Saturday's list (2 January 2027).
+            if (_rundownLoad) loadRundown(live);
         }
     }
     renderEPG();
@@ -12403,7 +12406,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // other day) regardless of what day it actually is.
     currentDay = todayName();
     rundownDay = todayName();
-    document.querySelectorAll('.day-tab').forEach(t => t.classList.toggle('active', t.dataset.day === currentDay));
+    document.querySelectorAll('.day-tab[data-day]').forEach(t => t.classList.toggle('active', t.dataset.day === currentDay));
     loadSchedule();
     loadSources();
     loadNasServers();

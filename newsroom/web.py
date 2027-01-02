@@ -106,6 +106,17 @@ def refresh():
     return jsonify({"ok": True})
 
 
+@news_bp.route("/api/news/clear", methods=["POST"])
+def clear():
+    """Throw out all the news there is, and ask the feeds for more."""
+    if (request.get_json(silent=True) or {}).get("sure") is not True:
+        return jsonify({"error": "Nothing was cleared out: it was not confirmed."}), 400
+    number = _number()
+    gone = studio.clear(number)
+    studio.ask(number)
+    return jsonify({"ok": True, "films": gone})
+
+
 @news_bp.route("/api/news/story/<sid>", methods=["POST"])
 def story(sid):
     """{"hidden": bool} or {"top": bool} of one story."""

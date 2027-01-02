@@ -275,6 +275,24 @@ class Studio(Away):
         for a, b in ed["strips"]:
             self.assertFalse(any(a < cut < b for cut in ed["breaks"]), "the strip is up as the adverts start")
 
+    def test_clearing_it_out_leaves_what_is_on_and_what_is_the_owner_s(self):
+        self.film_all()
+        when = dt.datetime(2027, 1, 1, 13, 0)
+        on = studio.edition(9, when, 1589, 2, now=when)
+        later = studio.edition(9, when.replace(hour=14), 1589, 2, now=when)
+        desk.add_own({"title": "Fete on Sunday", "text": "It is on the green.", "section": "home"}, 9)
+        settings = desk.load(9)
+        (desk.home(9) / "films" / "mine.mkv").write_text("not one of ours")
+        self.assertGreater(studio.clear(9, when.replace(minute=10)), 0)
+        self.assertEqual(desk.stories(9)["items"], [])
+        self.assertEqual(desk.load(9), settings)
+        self.assertEqual([e["at"] for e in studio.editions(9)], [on["at"]])
+        self.assertFalse(Path(later["file"]).exists())
+        self.assertTrue(all(Path(p["path"]).exists() for p in on["pieces"]), "it can be shown again at half past")
+        self.assertTrue((desk.home(9) / "films" / "mine.mkv").exists())
+        self.assertTrue(studio.standby(9).exists())
+        self.assertEqual(studio.clear(9, when), 0, "a second time there is nothing left to throw out")
+
     def test_with_few_reports_it_is_filled_with_other_news_read_aloud(self):
         """The first half hour live had one report, and went round every minute and a half."""
         cfg, when = desk.load(9), dt.datetime(2027, 1, 1, 3, 0)
@@ -1248,6 +1266,11 @@ class AWholeChannel(NewChannel):
         self.assertTrue(self.page("POST", f"/api/news/story/{sid}", top=True)[1]["stories"][0]["top"])
         self.assertEqual(self.page("DELETE", f"/api/news/own/{sid}")[1]["stories"], [])
         self.assertEqual(self.page("DELETE", f"/api/news/own/{sid}")[0], 404)
+        self.assertEqual(self.page("POST", "/api/news/clear")[0], 400, "only when it is confirmed")
+        with mock.patch.object(studio, "ask") as ask, mock.patch.object(studio, "clear", return_value=3) as clear:
+            self.assertEqual(self.page("POST", "/api/news/clear", sure=True), (200, {"ok": True, "films": 3}))
+            clear.assert_called_once_with(9)
+            ask.assert_called_once_with(9)
         self.assertEqual(self.ask("GET", "/api/news?channel=1")[1]["settings"]["enabled"], False)
 
     def test_a_picture_of_ones_own(self):

@@ -79,3 +79,23 @@ def test_of_several_showings_it_is_the_one_on_now():
     assert _run(day=repeat, onAirFile='c.mkv')['epg'] == [930]      # overrunning: still the later showing
     early = [[600, 30, 'c.mkv', 'Countdown'], [968, 30, 'c.mkv', 'Countdown']]
     assert _run(day=early, onAirFile='c.mkv')['epg'] == [968]       # a few minutes early
+
+
+def _opened(rundown_open, hour):
+    """Which day's Rundown is asked for as the page opens at `hour` on a Saturday, and which tabs are lit."""
+    load = re.search(r'^async function loadSchedule\(.*?^}', JS, re.S | re.M).group(0)
+    src = '\n'.join([r"""
+const tabs = ['friday', 'saturday'].map(day => ({ dataset: { day }, on: day === 'saturday', classList: { toggle(c, on) { this.o.on = on; } } })); tabs.forEach(t => { t.classList.o = t; });
+const asked = [], document = { querySelectorAll: q => q.includes('[data-day]') ? tabs : [] };
+let schedule = {}, datedActive = {}, _openedOnBroadcastDay = false, currentDay = 'saturday', rundownDay = 'saturday', _rundownLoad = """ + str(int(rundown_open)) + r""";
+const api = async () => ({}), renderEPG = () => {}, loadRundown = d => asked.push(d), broadcastToday = () => """ + repr('friday' if hour < 2 else 'saturday') + ';', load,
+        "loadSchedule().then(loadSchedule).then(() => console.log(JSON.stringify([asked, currentDay, rundownDay, tabs.filter(t => t.on).map(t => t.dataset.day)])));"])
+    out = subprocess.run(['node', '-e', src], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_after_midnight_the_open_rundown_is_the_night_before_s_too():
+    assert _opened(True, 0) == [['friday'], 'friday', 'friday', ['friday']]
+    assert _opened(False, 0) == [[], 'friday', 'friday', ['friday']], "it is loaded when it is opened"
+    assert _opened(True, 9) == [[], 'saturday', 'saturday', ['saturday']]

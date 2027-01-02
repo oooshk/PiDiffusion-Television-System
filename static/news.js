@@ -298,7 +298,16 @@ window.NewsPanel = (() => {
             ${d.sports ? `<h3>Sharing</h3>${tick('stShare', `Share reports of sport with ${esc(d.sports)}`, s.share)}
             <p class="hint">A story on both channels is read and drawn once, in the colours of both. Without it each channel makes its own. Any that ${esc(d.sports)} has already stay until they are too old to show.</p>` : ''}
             ${d.news ? `<h3>Sharing</h3><p class="hint">${d.sister ? `This channel uses ${esc(d.news)}’s reports of sport when it has the same story.` : `${esc(d.news)} does not share its reports of sport, so this channel makes all its own.`} The switch is on ${esc(d.news)}’s own tab, under Settings.</p>` : ''}
-            <h3>On your other channels</h3><p class="hint">Another channel can show this news at a time of its own, under a name of its own, such as “ITV National News and Weather, provided by ${esc((d.name || 'this channel'))}”. Choose that channel at the top of the page, then Programming › Days › Add Recurring Slot, and match by “News from a news channel”.</p>`;
+            <h3>On your other channels</h3><p class="hint">Another channel can show this news at a time of its own, under a name of its own, such as “ITV National News and Weather, provided by ${esc((d.name || 'this channel'))}”. Choose that channel at the top of the page, then Programming › Days › Add Recurring Slot, and match by “News from a news channel”.</p>
+            <h3>Starting again</h3><p class="hint">Throws out every story, report, recording and picture ${esc(d.name || 'this channel')} has, and gathers the news afresh. Your settings, your own stories and your special reports are kept. What is on now stays until the next new news, and the reports take an hour or two to build up again.</p>
+            <button type="button" class="btn btn-sm" id="stClear">Clear out all the ${d.settings.look === 'pdsn' ? 'sport' : 'news'}</button>`;
+        $('#stClear').addEventListener('click', async (e) => {
+            if (!confirm(`Clear out everything ${d.name || 'this channel'} has made, and start again? This can't be undone.`)) return;
+            e.target.disabled = true;
+            const r = await api('/api/news/clear', 'POST', { sure: true });
+            e.target.disabled = false;
+            toast(r.error || 'Cleared out. The feeds are being asked now, and the reports are made one at a time', r.error ? 'err' : 'ok');
+        });
         $('#stOnN').addEventListener('change', (e) => { s.enabled = e.target.checked; changed(); });
         all('[name="stDesk"]').forEach(x => x.addEventListener('change', () => { s.presenters = !!x.value; changed(); }));
         $('#stCountry')?.addEventListener('input', (e) => { home.title = e.target.value.trim().toUpperCase() || HOME; changed(); });
