@@ -1,8 +1,8 @@
 // Presentation > Branding > Scrambled channel: see scrambler.py. The preview is the player's own effect.
 (function () {
-    const el = id => document.getElementById(id), CHOICES = ['change', 'air', 'sound'], TICKS = ['card', 'everything'], LINES = ['line1', 'line2'];
+    const el = id => document.getElementById(id), CHOICES = ['change', 'air', 'sound'], TICKS = ['card', 'everything', 'closedown'], LINES = ['line1', 'line2'];
     let shader = '', seen = null;
-    const asked = () => Object.fromEntries([...CHOICES, ...LINES].map(k => [k, el('scr_' + k).value]).concat(TICKS.map(k => [k, el('scr_' + k).checked])));
+    const asked = () => Object.fromEntries([...CHOICES, ...LINES].map(k => [k, el('scr_' + k).value]).concat(TICKS.map(k => [k, el('scr_' + k).checked]), [['seconds', el('scr_seconds').value || null]]));
     function show() {
         const s = asked(), box = el('scrCard'), lines = [s.line1, s.line2].map(t => t.trim()).filter(Boolean);
         LINES.forEach(k => { el('scr_' + k).disabled = !s.card; });
@@ -17,6 +17,8 @@
         });
         TICKS.forEach(k => { el('scr_' + k).checked = r.settings[k]; });
         LINES.forEach(k => { el('scr_' + k).value = r.settings[k]; el('scr_' + k).maxLength = r.line; });
+        el('scr_seconds').value = r.settings.seconds;
+        [el('scr_seconds').min, el('scr_seconds').max] = r.seconds;
         shader = r.shader;
         show();
     }

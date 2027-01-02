@@ -3,10 +3,11 @@
 Each channel has its own settings, in scrambler.json, and everything is off until it is
 chosen:
 
-  change  when somebody switches to the channel, a couple of seconds of it scrambled
-          before it clears: never, sometimes (one time in three) or always
+  change  when somebody switches to the channel, a few seconds of it scrambled before
+          it clears: never, sometimes (one time in three) or always
   air     during its programmes: never, now and then for a few seconds (rarely, sometimes,
           often), or always, until it is turned off
+  seconds how long it stays each time, for both of those and for the button
 
 The programme runs on underneath, so nothing is late and nothing is missed. The picture is
 done by the player as it plays (shaders/scramble.glsl), the sound by a filter of its own,
@@ -44,9 +45,10 @@ SOUND: List[Dict[str, str]] = [
     {"id": "hiss", "name": "Mostly hiss"},
     {"id": "clear", "name": "Clear: only the picture is scrambled"},
 ]
-DEFAULTS: Dict[str, Any] = {"change": "never", "air": "never", "sound": "muffled", "everything": False,
+DEFAULTS: Dict[str, Any] = {"change": "never", "air": "never", "sound": "muffled", "everything": False, "closedown": False, "seconds": 5,
                             "card": True, "line1": "CHANNEL SCRAMBLED", "line2": "PLEASE INSERT YOUR CARD"}
 GAPS = {"rarely": (3600, 10800), "sometimes": (1200, 1800), "often": (300, 900)}     # seconds between them
+SHORTEST, LONGEST = 2, 30      # seconds
 LINE = 32                       # letters in a line of the message
 _FILTER = {"muffled": "lowpass=f=420,volume=0.8",
            "hiss": "aformat=channel_layouts=stereo,lowpass=f=420,volume=0.3,"
@@ -59,7 +61,12 @@ def tidy(raw: Any) -> Dict[str, Any]:
     for k, choices in (("change", CHANGE), ("air", AIR), ("sound", SOUND)):
         if raw.get(k) in [c["id"] for c in choices]:
             out[k] = raw[k]
-    for k in ("everything", "card"):
+    try:
+        if not isinstance(raw.get("seconds"), bool):
+            out["seconds"] = min(LONGEST, max(SHORTEST, round(float(raw["seconds"]))))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    for k in ("everything", "closedown", "card"):
         if isinstance(raw.get(k), bool):
             out[k] = raw[k]
     for k in ("line1", "line2"):
@@ -84,6 +91,11 @@ def save(raw: Any, number: Optional[int] = None) -> Dict[str, Any]:
     tmp.write_text(json.dumps(kept, indent=2))
     tmp.replace(p)
     return kept
+
+
+def a_while(s: Dict[str, Any]) -> float:
+    """How long it stays this time: about what was asked for, and not the same twice."""
+    return s["seconds"] * random.uniform(0.9, 1.1)
 
 
 def on_this_change(s: Dict[str, Any]) -> bool:
@@ -180,7 +192,7 @@ class Scrambler:
 
     def _run(self, s: Dict[str, Any]) -> None:
         began, drawn, carded, burst, until, asked = time.monotonic(), None, False, 0.0, 0.0, 0.0
-        sound = None
+        sound, blank = None, False
         try:
             from channel_change import FRAME, H, W, _bgra, snow_file, snow_index
             snow = snow_file()
@@ -199,11 +211,12 @@ class Scrambler:
                     asked = now + 0.4
                     if not self.may():
                         break
+                    blank = self.mpv.get("vid") in (False, "no")    # teletext is laid over no picture at all
                 left = None if self._ends is None else self._ends - now
                 if left is not None and left <= 0:
                     break
                 if now >= until:        # the next spell: mostly none, or a little, now and then a lot
-                    burst = random.choice((0.0, 0.0, 0.2, 0.35, 0.8))
+                    burst = random.choice((0.35, 0.5, 0.5, 0.8) if blank else (0.0, 0.0, 0.2, 0.35, 0.8))
                     until = now + (random.uniform(0.1, 0.3) if burst > 0.5 else random.uniform(0.4, 1.4))
                 i = snow_index(self.level(now - began, left, burst), tick)
                 if i is not None:

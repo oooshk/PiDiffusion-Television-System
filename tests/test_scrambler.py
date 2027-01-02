@@ -179,7 +179,7 @@ def test_now_and_then_waits_its_time_and_keeps_off_the_end():
     assert not p._scrambler.start.called
     p.mpv.get.return_value = 600
     p._scramble_tick(due + 2)
-    assert 3 <= p._scrambler.start.call_args.args[1] <= 7 and p._scramble_due is None
+    assert 4.5 <= p._scrambler.start.call_args.args[1] <= 5.5 and p._scramble_due is None
 
 
 def test_never_means_never_and_always_goes_on():
@@ -200,9 +200,53 @@ def test_arriving():
     s = p._scramble_arriving()
     p._scrambler.arm.assert_called_once_with()
     p._scramble_landed(s)
-    assert 1.8 <= p._scrambler.start.call_args.args[1] <= 2.8
+    assert 4.5 <= p._scrambler.start.call_args.args[1] <= 5.5
     p = station()
     assert p._scramble_arriving() is None and not p._scrambler.arm.called
+
+
+def test_a_closedown_only_if_it_is_chosen():
+    """Matinee was set to come up scrambled, and was shut (2 January 2027)."""
+    for shut in ({"_closing_down": True}, {"_now": {"type": "closedown"}}):
+        for closedown in (False, True):
+            p = station(air="often", everything=not closedown, closedown=closedown)
+            p._current_programme = None
+            for k, v in shut.items():
+                setattr(p, k, v)
+            assert p._may_scramble() is closedown
+            p._scramble_due, p.mpv.get.return_value = (5, "often", 0.0), None       # teletext: nothing to be near the end of
+            p._scramble_tick(1.0)
+            assert p._scrambler.start.called is closedown
+            p._scramble_asked = True
+            assert p._may_scramble(), "the button asks for it"
+    p = station(closedown=True)
+    p._now, p._current_programme = {"type": "startup"}, None
+    assert not p._may_scramble()
+
+
+def test_pages_with_no_picture_under_them_have_static_all_the_while(monkeypatch):
+    import channel_change
+    seen = []
+    monkeypatch.setattr(channel_change, "snow_index", lambda level, tick: seen.append(level) or 1)
+    p = Player()
+    p.get = lambda what: {"osd-width": 1280, "osd-height": 720, "vid": False}.get(what)
+    p.it.start(of(), 0.3)
+    p.wait()
+    assert min(seen) >= 0.35
+
+
+def test_how_long_is_the_channel_s_own():
+    for sent, kept in ((12, 12), ("8", 8), (0, 2), (500, 30), ("", 5), (None, 5), (True, 5), ("nan", 5), ("inf", 5)):
+        assert of(seconds=sent)["seconds"] == kept, sent
+    p = station(change="always", air="often", seconds=12)
+    p._scramble_landed(p._scramble_arriving())
+    assert 10.8 <= p._scrambler.start.call_args.args[1] <= 13.2
+    assert p.scramble_now()["seconds"] == p._scrambler.start.call_args.args[1] == 12
+
+
+def test_settings_from_before_there_was_a_length_still_work(own_folder):
+    (own_folder / "scrambler.json").write_text('{"change": "always", "sound": "clear"}')
+    assert scrambler.load()["seconds"] == 5 and scrambler.load()["change"] == "always"
 
 
 def test_the_button():

@@ -1366,14 +1366,17 @@
                         <div class="look-view"><canvas id="scrCanvas" width="800" height="600"></canvas><div class="scr-card" id="scrCard"></div><div class="hint" id="scrSay" role="status"></div></div>
                         <div>
                             <div class="field"><label for="scr_change">When you switch to this channel</label><select id="scr_change"></select>
-                                <span class="hint-inline">A couple of seconds of it, before the picture clears</span></div>
+                                <span class="hint-inline">It comes up scrambled, then the picture clears</span></div>
                             <div class="field"><label for="scr_air">During its programmes</label><select id="scr_air"></select>
-                                <span class="hint-inline">A few seconds at a time</span></div>
+                            </div>
+                            <div class="field"><label for="scr_seconds">How long it stays up, in seconds</label><input type="number" id="scr_seconds" step="1" inputmode="numeric">
+                                <span class="hint-inline">Each time, give or take a little. All the time has no end to it</span></div>
                             <div class="field"><label for="scr_sound">Sound meanwhile</label><select id="scr_sound"></select></div>
                             <label class="check"><input type="checkbox" id="scr_card"> Show a message</label>
                             <div class="field"><label for="scr_line1">First line</label><input type="text" id="scr_line1"></div>
                             <div class="field"><label for="scr_line2">Second line <span class="hint-inline">(optional)</span></label><input type="text" id="scr_line2"></div>
                             <label class="check"><input type="checkbox" id="scr_everything"> Over the news and announcements too</label>
+                            <label class="check"><input type="checkbox" id="scr_closedown"> Over the closedown too <span class="hint-inline">(otherwise nothing happens while the channel is closed)</span></label>
                             <div class="path-row"><button type="button" class="btn btn-primary" id="btnScrSave">Save for this channel</button>
                                 <button type="button" class="btn btn-ghost" id="btnScrNow">📡 Do it now, on the TV</button></div>
                         </div>

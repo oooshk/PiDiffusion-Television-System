@@ -30,13 +30,18 @@ class ScrambledMixin:
         """Whether what is on is the channel's own output, and of a kind it may be done to."""
         if self._offair or (self._hold_files is not None and not self._tuning):
             return False                # standby, teletext, a tape, something put on by hand
-        if self._closing_down or (self._now or {}).get("type") in ("closedown", "startup", "testcard"):
+        if self._scramble_closed():
+            return self._scramble_asked or scrambler.load(self._channel_number)["closedown"]
+        if (self._now or {}).get("type") in ("startup", "testcard"):
             return False                # nobody scrambled an empty channel
         if self._feed is not None and not self._feed["up"] or standby.is_one(self.mpv.last_file):
             return False                # it is off already
         if self._scramble_asked or scrambler.load(self._channel_number)["everything"]:
             return True
         return (self._current_programme is not None or self._feed is not None) and not self._news_playing()
+
+    def _scramble_closed(self) -> bool:
+        return bool(self._closing_down or (self._now or {}).get("type") == "closedown")
 
     def _scramble_logo(self, show: bool) -> None:
         """The logo is in the picture, and would stand clean in front of it. What it was doing it goes on with."""
@@ -61,12 +66,12 @@ class ScrambledMixin:
         return None
 
     def _scramble_landed(self, s: dict) -> None:
-        """The new channel's picture is up: scrambled for a moment, as the decoder finds its place."""
-        seconds = None if s["air"] == "always" else random.uniform(1.8, 2.8)
+        """The new channel's picture is up: scrambled for a while, as the decoder finds its place."""
+        seconds = None if s["air"] == "always" else scrambler.a_while(s)
         if self._scramble().start(s, seconds):
             logger.info("Channel %s came up scrambled", self._channel_number)
 
-    def scramble_now(self, seconds: float = 6.0) -> dict:
+    def scramble_now(self) -> dict:
         """The button. Pressed again while it is on, it clears."""
         it = self._scramble()
         if it.running:
@@ -76,11 +81,12 @@ class ScrambledMixin:
                 return {"status": "clear", "say": "Clear. This channel is set to be scrambled all the time, so it will be back."}
             return {"status": "clear"}
         self._scramble_asked = True
-        if self._tuning or not it.start(scrambler.load(self._channel_number), seconds):
+        s = scrambler.load(self._channel_number)
+        if self._tuning or not it.start(s, s["seconds"]):
             self._scramble_asked = False
             return {"error": "There is no programme on to scramble just now."}
         threading.Thread(target=self._scramble_forget, args=(it,), daemon=True, name="scramble-button").start()
-        return {"status": "scrambled", "seconds": seconds}
+        return {"status": "scrambled", "seconds": s["seconds"]}
 
     def _scramble_forget(self, it) -> None:
         while it.running and not self._stop.wait(0.2):
@@ -113,8 +119,8 @@ class ScrambledMixin:
         if now < self._scramble_due[2] or self._tuning or not self._may_scramble():
             return                              # one that is due waits for a programme
         left = self.mpv.get("time-remaining")
-        if left is None or float(left) < self._SCRAMBLE_CLEAR_OF_END:
+        if not self._scramble_closed() and (left is None or float(left) < self._SCRAMBLE_CLEAR_OF_END):
             return
-        if self._scramble().start(s, random.uniform(3, 7)):
+        if self._scramble().start(s, scrambler.a_while(s)):
             logger.info("Scrambled for a few seconds (%s)", often)
             self._scramble_due = None

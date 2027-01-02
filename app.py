@@ -7675,7 +7675,7 @@ def api_scrambler():
     else:
         now = scrambler.load()
     return jsonify({'settings': now, 'change': scrambler.CHANGE, 'air': scrambler.AIR, 'sound': scrambler.SOUND,
-                    'line': scrambler.LINE, 'shader': scrambler.SHADER.read_text()})
+                    'line': scrambler.LINE, 'seconds': [scrambler.SHORTEST, scrambler.LONGEST], 'shader': scrambler.SHADER.read_text()})
 
 
 @app.route('/api/control/scramble', methods=['POST'])

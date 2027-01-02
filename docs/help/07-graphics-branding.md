@@ -114,14 +114,17 @@ off to begin with.
 
 | Choice | What it does |
 |---|---|
-| **When you switch to this channel** | Never, sometimes (about one time in three) or every time. The picture clears after about two seconds |
-| **During its programmes** | Never, rarely, sometimes, often, or all the time. Except for *all the time*, it lasts a few seconds |
+| **When you switch to this channel** | Never, sometimes (about one time in three) or every time. Then the picture clears |
+| **During its programmes** | Never, rarely, sometimes, often, or all the time |
+| **How long it stays up** | From 2 to 30 seconds each time, give or take a little. 5 to begin with |
 | **Sound meanwhile** | Muffled, hissing, or left alone |
 | **Show a message** | Two lines of your own, such as CHANNEL SCRAMBLED |
-| **Over the news and announcements too** | Otherwise those are always left clear. The closedown, test card and standby are never scrambled |
+| **Over the news and announcements too** | Otherwise those are always left clear |
+| **Over the closedown too** | Otherwise nothing happens while the channel is closed for the night. Teletext pages get static and the message, as there is no picture under them to cut up |
 
-**📡 Do it now, on the TV** scrambles whatever is on the television for a few seconds, and
-pressing it again clears it. It can be a [Quick button](09-live-control.md#quick-buttons) too.
+**📡 Do it now, on the TV** scrambles whatever is on the television for that long, and
+pressing it again clears it. The start-up, a standby and anything put on by hand are
+never scrambled. It can be a [Quick button](09-live-control.md#quick-buttons) too.
 
 ## Listings times
 
