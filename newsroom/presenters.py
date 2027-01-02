@@ -13,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Tuple
 
-from branding.channel_coast.art import H, W, font
+from branding.channel_coast.art import H, W, faded, font, ramp
 from branding.pdnn import art as news
 from . import looks
 from .looks import art
@@ -305,7 +305,8 @@ def _blinks(t: float, n: int) -> bool:
 
 def at_desk(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
     """{cast: [who is there], lines: [{who, path, at}], name}, and for one newsreader with the
-    story on the screen beside them {picture, section, head}."""
+    story on the screen beside them {views, section, head, until}: what that screen shows in
+    turn (pages._shown), and the headline along the desk, up to `until`."""
     from PIL import Image, ImageDraw, ImageFilter
     from . import pages
     alone = "head" in s                     # one of them, with a story
@@ -316,27 +317,31 @@ def at_desk(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
     c = room(s["name"], 1040 if alone else W // 2, too).copy()
     if alone:                               # the story, on a screen of the set's own
         x, y, w, h = 590, 84, 612, 344
-        photo = pages._photo(s.get("picture") or "") or pages._blank(s["section"])
+        shots = [pages._seen(p, w, h, 1.04 * near, cx, cy) for p, near, cx, cy in s.get("views") or [(pages._blank(s["section"]), 1.0, 0.5, 0.4)]]
         tag = pages.block(s["section"], 28, art.PALE, art.BOLD)
         glow = Image.new("RGBA", c.size, art.tone((110, 185, 255, 0)))
         ImageDraw.Draw(glow).rounded_rectangle([x - 12, y - 12, x + w + 12, y + h + 12], 12, fill=art.tone((110, 185, 255, 210)))
         c.alpha_composite(glow.filter(ImageFilter.GaussianBlur(13)))
         d = ImageDraw.Draw(c, "RGBA")
         d.rounded_rectangle([x - 9, y - 9, x + w + 9, y + h + 9], 8, fill=art.tone((6, 14, 40, 255)), outline=art.tone((150, 210, 255, 255)), width=2)
-        c.paste(pages._seen(photo, w, h, 1.04), (x, y))
-        d.rectangle([x, y + h - 44, x + tag.width + 28, y + h], fill=art.RED + (255,))
-        c.alpha_composite(tag, (x + 12, y + h - 42))
+
+        def show(c, shot, x=x, y=y, h=h) -> None:
+            c.paste(shot, (x, y))
+            ImageDraw.Draw(c, "RGBA").rectangle([x, y + h - 44, x + tag.width + 28, y + h], fill=art.RED + (255,))
+            c.alpha_composite(tag, (x + 12, y + h - 42))
+        show(c, shots[0])
     bare = c.copy()                         # as it is behind them, for a head that turns
     for who, x in seats.items():
         _stood(c, who, x, face, s["name"], too)
     desk = counter(s["name"], not alone, too)
     c.alpha_composite(desk)
-    if alone:
-        t = pages.block(s["head"], 42, art.PALE, art.BOLD)
-        if t.width > 1130:
-            t = pages.block(s["head"], 29, art.PALE, art.BOLD, 1130, 1.0, rows=2)
-        put(c, t, 72, (TOP + 51 + pages.STRIP[0] - t.height) / 2)
     pages._band(c)
+    title = None
+    if alone and s["head"]:
+        title = pages.block(s["head"], 42, art.PALE, art.BOLD)
+        if title.width > 1130:
+            title = pages.block(s["head"], 29, art.PALE, art.BOLD, 1130, 1.0, rows=2)
+    until, each = s.get("until", secs + 1), secs / (len(shots) if alone else 1)
     talk = [(r["who"], r["at"], mouths(r["path"])) for r in s["lines"]]
     made: Dict[Any, Any] = {}
 
@@ -354,11 +359,18 @@ def at_desk(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
                         to = 5 if seats[w] > x else -5
             shut = _blinks(t, n)
             now.append((who, min(m, 1) if shut else m, shut, _turn(t, speaking, n, 0 if speaking else to)))
-        key = tuple(now)
+        up = 1 - ramp(t, until, until + 0.4) if title else 0
+        on = min(int(t / each), len(shots) - 1) if alone else 0
+        fade = ramp(t, on * each, on * each + 0.5) if on else 1
+        key = (up, on, fade, *now)
         if key not in made:
             if len(made) > 40:
                 made.clear()
             p = c.copy()
+            if on:
+                show(p, shots[on] if fade >= 1 else Image.blend(shots[on - 1], shots[on], fade))
+            if up:
+                put(p, title if up >= 1 else faded(title, up), 72, (TOP + 51 + pages.STRIP[0] - title.height) / 2)
             for who, m, shut, turn in now:
                 x, y = round(seats[who] + HEAD[0] * UNIT), round(face + HEAD[1] * UNIT)
                 p.paste(bare.crop((x, y, x + round((HEAD[2] - HEAD[0]) * UNIT), y + round((HEAD[3] - HEAD[1]) * UNIT))), (x, y))

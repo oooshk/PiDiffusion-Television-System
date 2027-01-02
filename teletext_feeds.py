@@ -181,6 +181,41 @@ def _extract_paragraphs(html_text: str) -> List[str]:
     return out
 
 
+_FIGURE_RE = re.compile(r"<figure\b.*?</figure>", re.S | re.I)
+_IMG_RE = re.compile(r"<img\b[^>]*>", re.S | re.I)
+# A chart or a map has writing on it that nobody could read at the size a picture is shown.
+_NOT_A_PHOTO = re.compile(r"\b(?:chart|graph|graphics?|infographic|map|table|diagram|logo|icon|banner|screengrab|screenshot|illustration|byline|headshot|avatar|promo|qr code)\b", re.I)
+
+
+def _extract_pictures(html_text: str) -> List[str]:
+    """The addresses of the photographs in an article, in order: those it puts in figures, as
+    nearly all do, which leaves out the ones that go with links to other stories."""
+    out: List[str] = []
+    for fig in _FIGURE_RE.findall(html_text):
+        m = _IMG_RE.search(fig)
+        if not m:
+            continue
+        have = {k.lower(): html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', m.group(0))}
+        src = have.get("src") or ""
+        sizes = [(int(w), u) for u, w in re.findall(r"(https://\S+)\s+(\d+)w", have.get("srcset") or "")]
+        if sizes:
+            src = max(sizes)[1]
+        name = src.split("?")[0].rsplit("/", 1)[-1]
+        if not src.startswith("https://") or re.search(r"\.(?:svg|gif)$", name, re.I) or _NOT_A_PHOTO.search(f"{have.get('alt') or ''} {re.sub(r'[-_]', ' ', name)}"):
+            continue
+        if "//ichef.bbci.co.uk/" in src:
+            src = re.sub(r"(\.(?:jpe?g|png))\.webp$", r"\1", re.sub(r"(//ichef\.bbci\.co\.uk/(?:[\w-]+/)*?)(\d{2,4})(?=/)", r"\g<1>976", src))
+        if src not in out:
+            out.append(src)
+    return out
+
+
+def article_pictures(link: str) -> List[str]:
+    """The photographs in a story's article, from the same reading of it as its words."""
+    _fetch_article_text(link)
+    return list((_article_cache.get(link) or {}).get("pictures") or [])
+
+
 def _fetch_article_text(link: str) -> List[str]:
     """Body paragraphs for one story, fetched from its article URL and cached
     per-URL. Network failures/blocks just yield an empty list (the caller then
@@ -192,14 +227,16 @@ def _fetch_article_text(link: str) -> List[str]:
     if cached and now - cached["ts"] < _ARTICLE_CACHE_SECONDS:
         return cached["paras"]
     paras: List[str] = []
+    pictures: List[str] = []
     try:
         resp = requests.get(link, timeout=8, headers={"User-Agent": "Mozilla/5.0 (Teletext)"})
         resp.raise_for_status()
         paras = _extract_paragraphs(resp.text)
+        pictures = _extract_pictures(resp.text)
     except Exception as e:  # noqa: BLE001
         logger.warning("Article body fetch failed for %s: %s", link, e)
         paras = []
-    _article_cache[link] = {"ts": now, "paras": paras}
+    _article_cache[link] = {"ts": now, "paras": paras, "pictures": pictures}
     return paras
 
 

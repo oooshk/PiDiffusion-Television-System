@@ -86,7 +86,8 @@ So a half hour needs about twenty-five reports before nothing in it is repeated:
 channel has those after an hour or two.
 
 The news has subtitles, for what is read out: switch them on with **888** or the subtitles
-button, as for a film. They stand just above the strip along the bottom.
+button, as for a film. They stand just above the strip along the bottom. Headlines have none:
+they are written on the screen as they are read.
 
 The adverts go between two stories, never in the middle of one. A strip along the
 bottom has the latest stories and the right time. The channel's star marks the start of
@@ -129,6 +130,10 @@ rather not hear about.
 
 Choose up to three, and how they present:
 
+- The newsreader is seen for the first sentence or two of a report, and in a longer one for
+  its last. Between those is its page. Where the article has more than one photograph they take
+  turns, on the page and on the screen at the desk; one on its own is shown closer to for a
+  while. Charts and maps are left out. Reports made before this keep as they are until they drop off.
 - **Co-presenters** swap with every headline and every story. The first opens, and the
   second does the weather. A new channel starts like this if it has two quick voices.
 - **A section each** gives one the world, say, and the next one business. The first also

@@ -114,16 +114,42 @@ def _blank(section: str):
 
 
 # --------------------------------------------------------------------- stories
+CHANGE = 11.0                               # seconds a picture is up for, at least, before the next one (longer than MOVES)
+_FADE = 0.5
+
+
+def _shown(photos: List[Any], opening: float, middle: float) -> List[List[Any]]:
+    """What is seen at the desk to begin with, on the page, and at the desk again, one after
+    another: [(picture, how near, across, down)]. One picture on its own is seen nearer to, and
+    then whole again, if there is enough of it for that."""
+    n = max(1, int(middle / CHANGE))
+    if len(photos) > 1:
+        each = [(p, 1.0, 0.5, 0.4) for p in photos]
+        first = 2 if len(photos) > 2 and opening >= 8 else 1 if opening else 0
+        turn = [each[i % len(each)] for i in range(first + n + 1)]
+        return [turn[:first], turn[first:first + n], turn[first + n:]]
+    whole = (photos[0], 1.0, 0.5, 0.4)
+    near = (photos[0], 1.35, 0.5, 0.08)           # from the top: a head is there, as a rule
+    return [[whole], [(whole, near)[i % 2] for i in range(n)] if photos[0].width >= 900 else [whole], [whole]]
+
+
 def story(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
-    """{section, head, facts, text, picture, source, name}: the picture, drawing slowly nearer,
-    the headline, and the facts as they come up."""
-    from PIL import ImageDraw
+    """{section, head, facts, text, picture, pictures, source, name}: the picture, drawing slowly
+    nearer, and any others there are after it; the headline, and the facts as they come up."""
+    from PIL import Image, ImageDraw
     w, h, x, y = 568, 320, 64, 150
-    first = s.get("desk")                   # {secs, cast, lines}: its newsreader, with the headline, before any of this
+    first, last = s.get("desk"), s.get("back")              # {secs, cast, lines}: its newsreader, before any of this, and again after it
+    begun, ended = first["secs"] if first else 0.0, secs - (last["secs"] if last else 0.0)
+    secs = ended - begun
+    photos = [p for p in map(_photo, s.get("pictures") or [s.get("picture") or ""]) if p]
+    blank = _blank(s["section"])
+    opening, views, closing = _shown(photos, begun, secs) if photos else [[(blank, 1.0, 0.5, 0.4)]] * 3
+    every = secs / len(views)
     if first:
         from . import presenters
-        secs, reader = secs - first["secs"], presenters.at_desk({**first, **{k: s.get(k) for k in ("name", "too", "section", "head", "picture")}}, first["secs"])
-    photo = _photo(s.get("picture") or "") or _blank(s["section"])
+        same = {k: s.get(k) for k in ("name", "too", "section")}
+        reader = presenters.at_desk({**first, **same, "head": s["head"], "views": opening}, begun)
+        again = presenters.at_desk({**last, **same, "head": "", "views": closing}, last["secs"]) if last else None
     tag = block(s["section"], 30, WHITE, BOLD)
     head = block(s["head"], 50, WHITE, BOLD, 500, 1.08, rows=4)
     facts = [block(f, 32, art.PALE, SEMI, 515, 1.1) for f in s.get("facts") or []]
@@ -144,7 +170,14 @@ def story(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
     top = 142 + head.height + 18
     each = max(1.5, (secs - 3.0) / max(1, len(facts)))
     whole: Dict[int, Any] = {}              # how many facts are up -> the page with them
-    rest: Dict[int, Any] = {}               # and the same, with the picture where it comes to rest
+    rest: Dict[Any, Any] = {}               # and the same, with a picture where it comes to rest
+    resting: Dict[int, Any] = {}
+
+    def view(i: int):
+        if i not in resting:
+            p, near, cx, cy = views[i]
+            resting[i] = _seen(p, w, h, 1.04 * near if i else 1.18, cx, cy)
+        return resting[i]
 
     def up(n: int):
         if n not in whole:
@@ -159,15 +192,19 @@ def story(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
         return whole[n]
 
     def page(t: float):
-        going = min(t, MOVES) / MOVES
+        i = min(len(views) - 1, int(t / every + 1e-6))
+        going = min(t, MOVES) / MOVES if not i else ramp(t, i * every, i * every + _FADE)
         n = sum(t >= 1.95 + j * each for j in range(len(facts)))
         coming = n < len(facts) and t >= 1.6 + n * each
         if going >= 1 and not coming:                       # nothing moves: the same one again, which costs draw.make() next to nothing
-            if n not in rest:
-                rest[n] = up(n).copy()
-                rest[n].paste(_seen(photo, w, h, 1.18), (x, y))
-            return rest[n]
-        look = _seen(photo, w, h, 1.02 + 0.16 * math.sin(going * math.pi / 2))
+            if (n, i) not in rest:
+                rest[n, i] = up(n).copy()
+                rest[n, i].paste(view(i), (x, y))
+            return rest[n, i]
+        if going >= 1:
+            look = view(i)
+        else:
+            look = Image.blend(view(i - 1), view(i), ease(going)) if i else _seen(views[0][0], w, h, 1.02 + 0.16 * math.sin(going * math.pi / 2))
         arriving = ease(ramp(t, 0, 0.4))
         if t < 0.65:
             c, q = base.copy(), ease(ramp(t, 0.2, 0.6))
@@ -184,7 +221,14 @@ def story(s: Dict[str, Any], secs: float) -> Callable[[float], Any]:
             ImageDraw.Draw(c, "RGBA").rectangle([668, at + 10, 676, at + facts[n].height - 10], fill=art.GOLD + (int(255 * q),))
             put(c, faded(facts[n], q), 690 + (1 - q) * 120, at)
         return c
-    return page if not first else lambda t: reader(t) if t < first["secs"] - 1e-6 else page(t - first["secs"])
+    if not first:
+        return page
+
+    def whole_of_it(t: float):
+        if t < begun - 1e-6:
+            return reader(t)
+        return page(t - begun) if not last or t < ended - 1e-6 else again(t - ended)
+    return whole_of_it
 
 
 def board(rows: List[str], name: str, ins: List[float]) -> Callable[[float], Any]:

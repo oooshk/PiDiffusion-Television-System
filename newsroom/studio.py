@@ -185,6 +185,49 @@ def picture(number: int, where: str) -> str:
         return ""
 
 
+PICTURES = 5                                # of one story, at most
+
+
+def pictures(number: int, s: Dict[str, Any]) -> List[str]:
+    """Everything there is to show of a story: its feed's picture, and then the others in its article."""
+    out = [p for p in [picture(number, s.get("picture") or "")] if p]
+    if s["id"].startswith("own-") or not s.get("link"):
+        return out
+    try:
+        import teletext_feeds
+        more = teletext_feeds.article_pictures(s["link"])[:PICTURES + 2]
+    except Exception:  # noqa: BLE001 - one picture will do
+        return out
+    seen = [x for x in map(_print, out) if x]
+    for where in more:
+        if len(out) >= PICTURES:
+            break
+        p = picture(number, where)
+        new = _print(p) if p else None
+        if not new or new["graphic"] or new["wide"] < 600 or not 1.1 < new["shape"] < 2.6 or any(float((new["look"] * x["look"]).mean()) > 0.9 for x in seen):
+            continue
+        out.append(p)
+        seen.append(new)
+    return out
+
+
+def _print(path: str) -> Optional[Dict[str, Any]]:
+    """What tells one picture from another: two cuttings of a photograph look alike when they are
+    tiny, and a chart is mostly one flat colour."""
+    import numpy as np
+    from PIL import Image
+    try:
+        im = Image.open(path)
+        wide, shape = im.width, im.width / im.height
+        im.draft("RGB", (200, 200))
+        im = im.convert("RGB")
+        tiny = np.asarray(im.convert("L").resize((16, 16), Image.BILINEAR), dtype=float)
+        _, n = np.unique(np.asarray(im.resize((96, 96), Image.NEAREST)).reshape(-1, 3) // 8, axis=0, return_counts=True)
+        return {"wide": wide, "shape": shape, "look": (tiny - tiny.mean()) / (tiny.std() or 1), "graphic": n.max() / n.sum() > 0.4}
+    except Exception:  # noqa: BLE001
+        return None
+
+
 # --------------------------------------------------------------------- voices
 def newsreaders(cfg: Dict[str, Any]) -> List[Dict[str, str]]:
     """Who reads, in turn: [{id, provider}]. Those chosen, of the ones there are; otherwise a
@@ -252,6 +295,27 @@ def read(number: int, text: str, who: Dict[str, str], rate: float, make_it: bool
     return out
 
 
+def rests(path: Path, least: float = 0.25) -> List[float]:
+    """The middle of each rest in a recording, in seconds: between its sentences, mostly."""
+    import numpy as np
+    from .draw import RATE, read_wav
+    n = RATE // 50
+    try:
+        x = read_wav(str(path))
+    except OSError:
+        return []
+    quiet = [float(np.abs(x[i:i + n]).max()) < 0.012 for i in range(0, len(x), n)]
+    out, since = [], None
+    for i, q in enumerate(quiet + [False]):
+        if q and since is None:
+            since = i
+        elif not q and since is not None:
+            if since and i < len(quiet) and (i - since) / 50 >= least:
+                out.append((since + i) / 100)
+            since = None
+    return out
+
+
 def _say_it(text: str, who: Dict[str, str], rate: float):
     """(samples, rate) from the station's own announcers, behind anything more urgent."""
     import numpy as np
@@ -270,6 +334,28 @@ def _say_it(text: str, who: Dict[str, str], rate: float):
 
 
 # ------------------------------------------------------------- what is in them
+ON = (6.0, 11.0, 15.0)                      # seconds a newsreader is seen for at the start of a report: the least, the best and the most
+PAGE = 18.0                                 # and the least its page must then have, for them to be seen again at the end
+
+
+def _seen(face: str, voices: List[Dict[str, Any]], said: List[List[Any]], secs: float) -> Dict[str, Any]:
+    """When the newsreader is at the desk, and when the page is up: {desk, back}. They change
+    between two sentences. To begin with it was the headline alone, two and a half seconds of a
+    minute (2 January 2027)."""
+    frame = lambda t: round(round(t * 25) / 25, 2)          # noqa: E731
+    gaps = [voices[1]["at"] + x for x in rests(Path(voices[1]["path"]))]
+    headline, end = said[0][1], said[1][1]
+    upto = min((g for g in gaps if ON[0] <= g <= ON[2] and secs - g >= 8), key=lambda g: abs(g - ON[1]), default=0)
+    lines = [{"who": face, **v} for v in voices]
+    if not upto:                                            # a very short one, or nowhere to change
+        return {"desk": {"secs": frame(headline + 0.25), "cast": [face], "lines": lines[:1]}}
+    out = {"desk": {"secs": frame(upto), "cast": [face], "lines": lines, "until": round(headline + 1.0, 2)}}
+    again = max((g for g in gaps if 3.0 <= end - g <= 12.0 and g - upto >= PAGE), default=0)
+    if again:
+        out["back"] = {"secs": round(secs - frame(again), 2), "cast": [face], "lines": [{"who": face, "path": voices[1]["path"], "at": round(voices[1]["at"] - frame(again), 2)}]}
+    return out
+
+
 def _name(number: int) -> Dict[str, Any]:
     """The station's name as its news gives it, and the small line under it."""
     import channels
@@ -300,10 +386,11 @@ def story_spec(number: int, s: Dict[str, Any], cfg: Dict[str, Any], who: List[Di
         at += length(v) + rest
     secs = math.ceil(at * 25) / 25
     face, seen = _face(s, cfg, who), {}
-    if face:                                                # at the desk until the headline has been read
-        seen = {"desk": {"secs": round(round((said[0][1] + 0.25) * 25) / 25, 2), "cast": [face], "lines": [{"who": face, **voices[0]}]}}
+    if face:
+        seen = _seen(face, voices, said, secs)
+    pics = pictures(number, s) if make_it else s.get("_pics") or []
     return {"kind": "story", **seen, "secs": secs, "section": s["section_title"], "head": script["head"], "facts": script["facts"],
-            "text": "" if script["facts"] else s.get("text", "")[:260], "picture": picture(number, s.get("picture") or "") if make_it else s.get("_pic", ""),
+            "text": "" if script["facts"] else s.get("text", "")[:260], "picture": pics[0] if pics else "", **({"pictures": pics} if len(pics) > 1 else {}),
             "source": s.get("source") or "", "voices": voices, "said": said, **_name(number), **_too(number, s)}
 
 
@@ -852,8 +939,9 @@ def _join(number: int, when: datetime, pieces: List[Dict[str, Any]], breaks: Lis
             if round(end, 2) in cuts:                       # down before the adverts are on
                 strips[-1][1] = round(end - 0.7, 2)
         rows.append({"at": round(t, 1), "secs": round(p["secs"], 1), "kind": p["spec"]["kind"], "title": p["title"]})
-        # The headlines are written across the screen as they are read, just where subtitles go.
-        words += [(t + a, t + b, x) for a, b, x in (p["said"][:1] if p["spec"]["kind"] == "heads" else p["said"])]
+        # A headline is written on the screen as it is read, just where subtitles go: all but
+        # the greeting of the headlines, and the first thing said in a report.
+        words += [(t + a, t + b, x) for a, b, x in p["said"][{"heads": slice(0, 1), "story": slice(1, None)}.get(p["spec"]["kind"], slice(None))]]
         t = end
     ed = {"file": str(out.resolve()), "at": stem(when), "made": time.time(), "secs": round(t, 2), "breaks": breaks, "strips": strips, "rows": rows, "opening": opening,
           "pieces": [{"path": str(p["path"]), "secs": p["secs"], "title": p["title"], "strip": p["strip"], "said": p["said"], "spec": {"kind": p["spec"]["kind"]}} for p in pieces]}

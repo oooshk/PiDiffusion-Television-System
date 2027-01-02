@@ -264,6 +264,12 @@ class Studio(Away):
         self.assertEqual(len(ed["breaks"]), 2)
         self.assertEqual(ed["rows"][-1]["kind"], "count")
         self.assertTrue(Path(ed["file"]).exists() and Path(ed["file"]).with_suffix(".srt").exists())
+        words = " ".join(Path(ed["file"]).with_suffix(".srt").read_text().split())
+        one = next(p for p in ed["pieces"] if p["spec"]["kind"] == "story")
+        at = lambda a: studio._subtitles([(a, a + 1, "x")]).split("\n")[1][:12]  # noqa: E731
+        start = next(r["at"] for r in ed["rows"] if r["kind"] == "story")
+        self.assertNotIn(at(start + one["said"][0][0]), words, "a headline is on the screen already")
+        self.assertIn(at(start + one["said"][1][0])[:8], words, "the story is not")
         self.assertEqual(studio.editions(9)[0]["at"], "2027-01-01_1300")
         self.assertTrue((desk.home(9) / "news.mkv").exists())
         for a, b in ed["strips"]:
