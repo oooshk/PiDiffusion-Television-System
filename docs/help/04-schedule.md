@@ -43,7 +43,8 @@ on now, and follows it.
 until you press **✓ Accept & Save**.
 
 **Auto — every night** rebuilds the day that has just finished, so that next week
-isn't a repeat of this one.
+isn't a repeat of this one. It takes a few minutes, from 4am, once the channel has been
+closed for an hour. One that was missed waits until nothing is being watched, or for 10pm.
 
 **Regenerate just one day** saves that day straight away and leaves the rest.
 

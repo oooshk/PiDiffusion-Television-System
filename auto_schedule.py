@@ -437,6 +437,32 @@ _RETRY_FOR_SECS = 5400
 _last_failure: dict = {}      # channel number -> when its refresh (first, last) failed
 
 
+# It takes several minutes of hard work, which the picture shows. Left until the list had
+# run out altogether, it began as its channel opened, with somebody watching: Channel 4's at
+# four minutes past eight (2 January 2027). So an hour into the closedown is late enough,
+# and one missed then waits for the television to be free, up to this hour.
+_CLOSED_FOR_MINS = 60
+_LATEST_HOUR = 22
+
+
+def _list_is_over(sched, now) -> bool:
+    """Nothing is left of last night's list but the rest of a closedown."""
+    night = sched.last_night()
+    if not night:
+        return True
+    try:
+        import dated_schedules
+        closed = dated_schedules.closes_at(sched.get_day_schedule(sched.get_day_name(night), on=night))
+        return closed is not None and now.hour * 60 + now.minute - closed >= _CLOSED_FOR_MINS
+    except Exception:  # noqa: BLE001 - then it is left to run out
+        return False
+
+
+def _being_watched() -> bool:
+    import picture_guard
+    return picture_guard.player is not None and picture_guard.showing()
+
+
 def _nightly_pass(media_scanner, shared_scheduler, scheduler_for) -> None:
     """One sweep of EVERY channel, refreshing each that is due.
 
@@ -489,7 +515,9 @@ def _nightly_pass(media_scanner, shared_scheduler, scheduler_for) -> None:
             # Last night's list is left alone until it has run out and today's
             # is on air (25 December 2026): next week's was going in over
             # a list still being watched. `run_hour` is the earliest it can be.
-            if sched.last_night():
+            if not _list_is_over(sched, now):
+                continue
+            if now.hour < _LATEST_HOUR and _being_watched():
                 continue
             logger.info("Auto-generate: nightly refresh triggered for channel %s", number)
             # Registered so the web UI's rebuild indicator shows it running.
@@ -530,7 +558,7 @@ def start_auto_generate_loop(media_scanner, scheduler, check_interval_seconds: i
                              scheduler_for=None) -> threading.Thread:
     """Background daemon thread: every `check_interval_seconds`, refresh every
     channel whose nightly regeneration is due (enabled, past its run_hour, last
-    night's list run out, not already run today). media_scanner is the app's shared singleton — reused
+    night's list over, nothing being watched, not already run today). media_scanner is the app's shared singleton — reused
     rather than freshly constructed, same as the manual Generate Schedule
     endpoint does.
 

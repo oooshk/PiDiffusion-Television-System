@@ -73,6 +73,16 @@ def runs_until(programs) -> int:
     return max(0, end - 1440)
 
 
+def closes_at(programs) -> Optional[int]:
+    """Minutes past the midnight a day's listing ends on at which its closedown begins,
+    less than 0 if before it; None if it does not end in one."""
+    rows = list(programs or [])
+    if not rows or rows[-1].get("type") != "closedown":
+        return None
+    until = runs_until(rows)
+    return until - int(rows[-1].get("duration") or 0) if until else None
+
+
 def load(path) -> Dict[str, Any]:
     p = Path(path)
     try:

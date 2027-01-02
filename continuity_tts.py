@@ -330,6 +330,7 @@ def use_all_cores(enabled: bool) -> bool:
     try:
         _all_cores = bool(enabled)
         ContinuityTTS._kokoro_engine = None
+        ContinuityTTS._piper_voices.clear()
         logger.info("TTS synthesis may now use %s", "every core (nothing is on air)"
                     if _all_cores else
                     f"{(os.cpu_count() or 4) - ContinuityTTS._RESERVED_CORES_FOR_PLAYOUT} "
@@ -731,8 +732,29 @@ class ContinuityTTS:
             logger.info(f"Loading Piper voice: {model}")
             while len(ContinuityTTS._piper_voices) >= 2:        # each is over 100 MB, and there are two newsreaders
                 ContinuityTTS._piper_voices.pop(next(iter(ContinuityTTS._piper_voices)), None)
-            ContinuityTTS._piper_voices[key] = PiperVoice.load(str(model))
+            try:
+                from piper.config import PiperConfig
+                config = PiperConfig.from_dict(json.loads(Path(f"{model}.json").read_text(encoding="utf-8")))
+                made = PiperVoice(session=self._capped_session(model), config=config)
+            except Exception:  # noqa: BLE001 - a voice at full tilt is better than none
+                logger.exception("Could not hold the Piper voice to its share of the cores")
+                made = PiperVoice.load(str(model))
+            ContinuityTTS._piper_voices[key] = made
         return ContinuityTTS._piper_voices[key]
+
+    @classmethod
+    def _capped_session(cls, model: Path):
+        """An ONNX session that leaves playout its cores: see _RESERVED_CORES_FOR_PLAYOUT.
+        Piper's own takes every one, as its equal: with the news being read for another
+        channel the picture stuttered (2 January 2027)."""
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = cls._kokoro_threads()
+        # One op at a time: the model is a single chain, so inter-op parallelism buys
+        # nothing here but another pool of threads competing with MPV.
+        opts.inter_op_num_threads = 1
+        opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        return ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"])
 
     def _with_pauses(self, sentences, wav_file) -> None:
         """Piper sets one sentence hard against the next, some voices with a quarter of a
@@ -753,6 +775,8 @@ class ContinuityTTS:
         import wave
         from piper.config import SynthesisConfig
 
+        # Before the voice is loaded: its workers take after the thread that makes them.
+        self._lower_synthesis_priority()
         voice = self._get_piper_voice()
         if voice is None:
             return None
@@ -902,17 +926,7 @@ class ContinuityTTS:
             logger.info("Loading Kokoro TTS model: %s (capped at %d of %d cores so synthesis "
                         "can't starve playout)", cls.KOKORO_MODEL, threads, os.cpu_count() or 4)
             try:
-                import onnxruntime as ort
-                opts = ort.SessionOptions()
-                opts.intra_op_num_threads = threads
-                # One op at a time: the model is a single chain, so inter-op
-                # parallelism buys nothing here but another pool of threads
-                # competing with MPV.
-                opts.inter_op_num_threads = 1
-                opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-                session = ort.InferenceSession(str(cls.KOKORO_MODEL), opts,
-                                               providers=["CPUExecutionProvider"])
-                cls._kokoro_engine = Kokoro.from_session(session, str(cls.KOKORO_VOICES))
+                cls._kokoro_engine = Kokoro.from_session(cls._capped_session(cls.KOKORO_MODEL), str(cls.KOKORO_VOICES))
             except Exception:  # noqa: BLE001
                 # Never let a thread-capping refinement be the reason the
                 # station loses its announcer — fall back to the plain
