@@ -21,7 +21,7 @@ import channels                                           # noqa: E402
 import direct_playout as dp                               # noqa: E402
 import station_presets                                    # noqa: E402
 import teletext_feeds                                     # noqa: E402
-from newsroom import desk, looks, pages, strip, studio, weather, wheel  # noqa: E402
+from newsroom import carry, desk, looks, pages, strip, studio, weather, wheel  # noqa: E402
 from test_first_week import NewChannel                    # noqa: E402
 
 LOCAL = {"REMOTE_ADDR": "127.0.0.1"}
@@ -191,6 +191,21 @@ class HalfHour(unittest.TestCase):
                 self.assertEqual(kinds[:3], ["titles", "heads", "hit"])
                 self.assertEqual(kinds.count("weather"), 1)
 
+    def test_news_in_brief_is_now_and_then(self):
+        """Eight lots of it in one half hour, and four in a row (2 January 2027)."""
+        def made(room):
+            return piece(45, "brief") if room >= 45 else piece(room, "brief") if room >= 9 else None
+        opening, closing = [piece(18, "titles"), piece(26, "heads"), piece(5.6, "hit")], [piece(2, "card"), piece(24, "weather")]
+        half_four = [[58, 10, 52, 12, 79, 87, 49, 84, 45, 13], [12, 57, 14, 15, 57], [52], [33]]
+        for rows, most in ((half_four, 4), ([[50] * 4] * 7, 3), ([[50, 50], [50, 50], [50, 50], [50]], 7)):
+            sections = [[piece(2, "card")] + [piece(s) for s in row] for row in rows]
+            got, left = studio.plan(1600, opening, sections, closing, piece(20, "heads"), made)
+            kinds = [p["spec"]["kind"] for p in got]
+            self.assertLessEqual(kinds.count("brief"), most, rows)
+            self.assertGreater(kinds.count("brief"), 0)
+            self.assertFalse(any(a == b == "brief" for a, b in zip(kinds, kinds[1:])), "never two together")
+            self.assertTrue(studio.COUNT[0] <= left <= studio.COUNT[1])
+
     def test_the_adverts_come_between_two_stories(self):
         got, _ = self.fill(1589, [[22] * 6] * 6)
         got.append(piece(40, "count"))
@@ -288,10 +303,32 @@ class Studio(Away):
         self.assertEqual(desk.load(9), settings)
         self.assertEqual([e["at"] for e in studio.editions(9)], [on["at"]])
         self.assertFalse(Path(later["file"]).exists())
-        self.assertTrue(all(Path(p["path"]).exists() for p in on["pieces"]), "it can be shown again at half past")
+        self.assertTrue(all(Path(p["path"]).exists() for p in on["pieces"]), "the player has it open")
         self.assertTrue((desk.home(9) / "films" / "mine.mkv").exists())
         self.assertTrue(studio.standby(9).exists())
+        TheDay.put(self, [TheDay.news(self, f"{h:02d}:{m:02d}") for h in range(24) for m in (0, 30)])
+        shown = lambda h, m: wheel.live(TheDay.news(self, f"{h:02d}:{m:02d}"), 9, when.replace(hour=h, minute=m))["media"]  # noqa: E731
+        for late in ("repeat", "once"):
+            self.cfg(late=late)
+            (desk.home(9) / "seen.json").unlink(missing_ok=True)
+            self.assertEqual([studio.is_cards(9, shown(*t)) for t in ((13, 0), (13, 30), (14, 0))], [True] * 3, "it is not put on again")
+        self.assertIsNone(carry._edition(9, when), "nor on another channel")
+        desk._write(desk.home(9) / "stories.json", {"at": time.time(), "tried": time.time(), "items": []})
+        for at, want in ((when.replace(minute=35), 30), (when.replace(minute=10), 30)):
+            with mock.patch.object(studio, "edition", return_value=None) as makes, mock.patch.object(studio, "repeat") as again:
+                studio.tick(9, at, True)
+            self.assertEqual(makes.call_args[0][1].minute, want, "news is made for a half hour that has begun, and not from the old one")
+            again.assert_not_called()
         self.assertEqual(studio.clear(9, when), 0, "a second time there is nothing left to throw out")
+
+    def test_clearing_it_out_puts_the_cards_on_if_it_is_being_watched(self):
+        for on, playing, want in ((9, ({"at": "x"}, 9), True), (9, (None, 9), False), (9, None, False), (3, ({"at": "x"}, 9), False)):
+            p = mock.Mock(_channel_number=on)
+            p._news_playing.return_value = playing
+            with mock.patch.object(studio, "_player", lambda: p):
+                self.assertEqual(studio.off_the_screen(9), want, (on, playing))
+            self.assertEqual(p.rejoin.called, want)
+        self.assertFalse(studio.off_the_screen(9), "no player")
 
     def test_with_few_reports_it_is_filled_with_other_news_read_aloud(self):
         """The first half hour live had one report, and went round every minute and a half."""
@@ -310,7 +347,7 @@ class Studio(Away):
         self.assertGreater(len(set(heads)), 30)
         self.assertLessEqual(max(map(heads.count, heads)) - min(map(heads.count, heads)), 1, "all of them before any again")
         for s in briefs:
-            self.assertEqual(len(s["voices"]), len(s["stories"]))
+            self.assertEqual(len(s["voices"]), 2 * len(s["stories"]), "a headline, and the rest of it")
             self.assertAlmostEqual(sum(r["secs"] for r in s["stories"]), s["secs"], 1)
         told = [r["title"] for r in ed["rows"] if r["kind"] == "story"]
         self.assertLessEqual(max(map(told.count, told)), 4)
@@ -343,6 +380,82 @@ class Studio(Away):
         brief = next(s for s in specs if s["kind"] == "brief")
         read = {s["script"]["head"] for s in desk.running_order(9)}
         self.assertFalse(read & {s["head"] for s in brief["stories"]})
+
+    def test_in_brief_the_headline_is_read_and_then_the_rest(self):
+        cfg, who = desk.load(9), [{"id": "a", "provider": "piper"}]
+        blast = {"id": "1", "section": "world", "section_title": "THE WORLD", "title": "Explosion shakes New York street", "text": "The blast, which appears to be accidental, happened in the East Village at midday."}
+        bare = {"id": "2", "section": "world", "section_title": "THE WORLD", "title": "Pope gets a puppy", "text": "It is white."}
+        self.assertEqual(desk.in_brief(blast), ["Explosion shakes New York street.", blast["text"]])
+        self.assertEqual(desk.in_brief({**blast, "script": {"head": "Blast in New York"}})[0], "Blast in New York.")
+        self.assertEqual(desk.in_brief(bare), ["Pope gets a puppy. It is white."], "its headline is in it already")
+        self.assertEqual(len(desk.in_brief({**blast, "text": "Explosion shakes street in New York, New York street explosion shakes"})), 1)
+        with mock.patch.object(studio, "read", lambda n, t, *a: Path(t[:5] + ".wav")), mock.patch.object(studio, "length", lambda v: 3.0):
+            spec = studio._brief(9, [blast, bare], 60, cfg, who)["spec"]
+        self.assertEqual([(a, b) for a, b, _ in spec["said"]], [(0.7, 3.7), (4.2, 7.2), (9.7, 12.7)])
+        self.assertEqual([v["at"] for v in spec["voices"]], [0.7, 4.2, 9.7])
+        self.assertEqual(sum(r["secs"] for r in spec["stories"]), spec["secs"])
+        with mock.patch.object(studio, "read", lambda n, t, *a: None if t.startswith("The blast") else Path("v.wav")), mock.patch.object(studio, "length", lambda v: 3.0):
+            self.assertEqual(studio._brief(9, [blast], 60, cfg, who)["spec"]["voices"], [], "never the headline alone because there was no time for the rest")
+
+    def test_the_lighter_ones_are_told_and_never_in_brief(self):
+        cfg = desk.load(9)
+        todo = desk.to_film(studio.order(9, cfg), cfg)
+        self.assertEqual({s["id"] for s in todo}, {s["id"] for s in studio.order(9, cfg)})
+        n = len(desk.leads(todo, cfg))
+        self.assertEqual([s["section"] == desk.FINALLY for s in todo[:n + 3]], [False] * n + [True, True, False], "made right after the headlines'")
+        rest = [s["section"] for s in todo[n + 2:]]
+        self.assertEqual(len(set(rest[:4])), 4, "then one from each section in turn")
+        for filmed in (False, True):                    # just cleared out; and with everything made
+            if filmed:
+                self.film_all()
+            specs = []
+            with mock.patch.object(studio, "make", lambda n, spec: (specs.append(spec), studio.film(n, spec))[1]):
+                studio.edition(9, dt.datetime(2027, 1, 1, 13, 0), 1589, 2)
+            said = {r["section"] for s in specs if s["kind"] == "brief" for r in s["stories"]}
+            self.assertTrue(said)
+            self.assertNotIn("AND FINALLY", said)
+        self.assertFalse(desk.light({"section": desk.FINALLY}, {"look": looks.SPORT}), "there it is the other sports")
+
+    def test_the_music_goes_away_under_whoever_speaks_next(self):
+        """After a reminder of the headlines it stopped dead (2 January 2027)."""
+        import subprocess
+        import numpy as np
+        from newsroom import draw
+        d = desk.home(9) / "films"
+        d.mkdir(parents=True, exist_ok=True)
+
+        def sound(f):
+            got = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-f", "f32le", "-ac", "1", "-ar", str(draw.RATE), "-"], capture_output=True, check=True).stdout
+            return np.frombuffer(got, "<f4")
+        report = d / "report.mkv"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=navy:s=1280x720:r=25", "-f", "lavfi", "-i", f"anullsrc=r={draw.RATE}:cl=stereo", "-t", "10", "-c:v", "libx264", "-preset", "ultrafast",
+                        "-pix_fmt", "yuv420p", "-c:a", "flac", "-frame_size", str(draw.BLOCK), "-sample_fmt", "s16", str(report)], check=True)
+        draw.run_on({"of": str(report), "kind": "heads", "from": 12.0}, d / "on.mkv")
+        heads = draw.sound({"kind": "heads", "name": "PDNN", "secs": 12.0, "music": [{"what": "bed", "secs": 12.0}], "ends": "on"}, desk.home(9) / "music").mean(axis=1)
+        x = sound(d / "on.mkv")
+        rms = lambda a: float(np.sqrt((a ** 2).mean()))  # noqa: E731
+        each = [rms(x[i * draw.RATE:(i + 1) * draw.RATE]) for i in range(10)]
+        self.assertAlmostEqual(len(x), len(sound(report)), delta=draw.BLOCK)
+        self.assertGreater(each[0], 0.6 * rms(heads[-draw.RATE:]), "it goes on as it was")
+        self.assertGreater(rms(heads[-draw.RATE // 50:]), 0.2 * rms(heads[-draw.RATE:]), "and did not end before it")
+        self.assertLess(each[4], 0.35 * each[0])
+        self.assertLess(max(each[6:]), 1e-4, "and then is gone")
+        k = lambda *kinds: [{"spec": {"kind": x}, "secs": 10.0} for x in kinds]  # noqa: E731
+        row = k("heads", "hit", "story", "brief", "story", "heads", "story", "brief", "card", "story")
+        self.assertEqual(studio._goes_on(row, []), {4, 6})
+        self.assertEqual(studio._goes_on(row, [40.0]), {6}, "not after the adverts")
+
+    def test_the_countdown_is_really_drawn(self):
+        """Its "of" was taken for the report that music goes on under, and no half hour could
+        be finished (2 January 2027). Everything else here only pretends to draw."""
+        import subprocess
+        import sys
+        end = studio._end(9, dt.datetime(2027, 1, 1, 13, 0), 1589, 4.0, None)["spec"]
+        d = desk.home(9) / "films"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "end.json").write_text(json.dumps({**end, "secs": 1.0}))
+        r = subprocess.run([sys.executable, "-m", "newsroom.draw", str(d / "end.json"), str(d / "end.mkv")], capture_output=True, text=True)
+        self.assertEqual((r.returncode, (d / "end.mkv").exists()), (0, True), r.stderr[-300:])
 
     def test_the_titles_come_with_it(self):
         import subprocess
@@ -1267,9 +1380,10 @@ class AWholeChannel(NewChannel):
         self.assertEqual(self.page("DELETE", f"/api/news/own/{sid}")[1]["stories"], [])
         self.assertEqual(self.page("DELETE", f"/api/news/own/{sid}")[0], 404)
         self.assertEqual(self.page("POST", "/api/news/clear")[0], 400, "only when it is confirmed")
-        with mock.patch.object(studio, "ask") as ask, mock.patch.object(studio, "clear", return_value=3) as clear:
+        with mock.patch.object(studio, "ask") as ask, mock.patch.object(studio, "clear", return_value=3) as clear, mock.patch.object(studio, "off_the_screen") as off:
             self.assertEqual(self.page("POST", "/api/news/clear", sure=True), (200, {"ok": True, "films": 3}))
             clear.assert_called_once_with(9)
+            off.assert_called_once_with(9)
             ask.assert_called_once_with(9)
         self.assertEqual(self.ask("GET", "/api/news?channel=1")[1]["settings"]["enabled"], False)
 

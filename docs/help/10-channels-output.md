@@ -13,6 +13,7 @@ breaks, announcer and teletext. The library, output and remotes are shared.
 |---|---|---|
 | **Coast, Matinee, Whizzbang, Limelight** or **Nightwave** | A finished station: name, logo, idents, music, hours, adverts and the kinds of programme that suit it | Films or programmes. Until there are some it shows test ones |
 | **PDNN** or **PDSN** | A [news or sports channel](16-news-channel.md) that makes its own programmes | The internet, a voice, and a quarter of an hour. No programmes |
+| **Internet TV** | A live channel from an address on the internet or your own network. See [below](#internet-tv) | The address of the feed |
 | **My own** | An empty station in a style you choose | A name, a logo if you have one, and programmes |
 | **My own**, with **Copy settings from** | Another channel's setup to change | Whatever you want different |
 
@@ -67,6 +68,37 @@ Only the channel being watched is played. The others keep to their clock, so cha
 to one joins it part-way through, as it would have been. A news channel nobody is watching makes
 its news less often, unless you ask it to [keep on](16-news-channel.md#when-nobody-is-watching-it).
 
+### Internet TV
+
+A channel can show a **live feed** instead of programmes of its own: an official stream from the
+internet, or something on your own network. The station's own player shows it on the television,
+and it is changed to like any other channel.
+
+1. **Station › Channels › + Add a channel**, and choose **Internet TV**.
+2. Give it a name, a number and the **address of the feed**. That starts with `http`, `https`,
+   `rtsp`, `rtmp`, `srt`, `udp` or `rtp`, and often ends in `.m3u8`. The address of a web page
+   with a player on it will not do, nor a list of channels, nor a service that only works in
+   its own app.
+3. Press **Test this address**. It says what the feed sends and shows a picture from it, and
+   warns you if it is likely to be too much for a Pi 4.
+4. Press **Add it**.
+
+What is different about it:
+
+- The guide has one entry for it, **Internet TV** or whatever you type under **What the guide says**.
+- It has no schedule, adverts, trailers, announcer or teletext, can't be recorded, and can't
+  share a number. The pages for those are put away while you are editing it.
+- **It takes longer to come up**, often several seconds, because the feed has to be fetched first.
+- If the feed stops, a **Service interrupted** card is shown and the channel comes back by itself
+  once the feed answers.
+- It uses the internet all the time it is on: a gigabyte or more an hour for high definition.
+
+To change any of it, choose the channel at the top of the page: its settings are on a tab with its
+name on it, under **Programming**. Its corner logo is off until you turn it on there.
+
+Feeds come and go, and change address without notice. Only use ones you are allowed to. In the
+UK, watching live television needs a TV Licence, over the internet too.
+
 ### Two stations on one number
 
 Two or more stations can share a channel number and take turns, as a children's
@@ -76,15 +108,18 @@ the guest, choose whose number it shares, and say when it is on:
 
 - **Same time on chosen days**: every day from 18:00 to 02:00, say.
 - **From one day to another**: from Friday 17:15 to Monday 06:00.
+  This is how to have a weekend station and a weekday one: the weekday station is the one
+  whose number it is, and the weekend one is the guest.
 
 The other station has the rest of the week. Several guests can share one number, as long
 as no two are on at once. Each station keeps its own look, programmes, adverts, announcer
 and teletext, and is still set up separately. The guest's own number is out of use until
 you press **Stop sharing**.
 
-At the changeover the first station finishes its programme, says goodnight, and the next
-one opens with its own ident and its first programme. Untick **Say goodnight** to go
-straight to the ident. If the number has closed down for the night, the next station
+At the changeover the first station finishes its programme and has its closedown,
+without the teletext or test card. Then its announcer hands over by name, over its own
+ident: "Goodbye from Whizzbang. Coming up next, Limelight." The next one opens with its
+ident and its first programme. Untick **Say goodbye** to go straight to that. If the number has closed down for the night, the next station
 does its full start-up in the morning.
 
 **Build a new week for both stations after sharing.** The builder leaves the other

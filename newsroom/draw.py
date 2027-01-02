@@ -79,7 +79,8 @@ def _sound(spec: Dict[str, Any], keep: Optional[Path]):
     n = round(spec["secs"] * RATE)
     out = np.zeros((n, 2))
     for m in spec.get("music") or []:
-        a = bed(m["secs"], spec["kind"], keep) if m["what"] == "bed" else _at_rate({"titles": music.titles, "hit": music.hit, "stab": music.stab}[m["what"]]())
+        on = TAIL if spec.get("ends") == "on" else 0        # as run_on() has it: no end to it here, and as loud
+        a = bed(m["secs"] + on, spec["kind"], keep)[:round(m["secs"] * RATE)] if m["what"] == "bed" else _at_rate({"titles": music.titles, "hit": music.hit, "stab": music.stab}[m["what"]]())
         if m.get("from"):                                   # from the middle of it
             a = a[round(m["from"] * RATE):].copy()
             a[:RATE // 50] *= np.linspace(0, 1, RATE // 50)[:, None]
@@ -97,9 +98,46 @@ def _sound(spec: Dict[str, Any], keep: Optional[Path]):
     out += voice[:, None]
     k = min(n, 240)
     out[:k] *= np.linspace(0, 1, k)[:, None]
-    out[-k:] *= np.linspace(1, 0, k)[:, None]
+    if spec.get("ends") != "on":                            # its music goes on under what follows: see run_on()
+        k = min(n, round(1.2 * RATE)) if spec.get("ends") == "fade" else k
+        out[-k:] *= np.linspace(1, 0, k)[:, None]
     peak = float(np.abs(out).max() or 1)
     return out * min(1.0, 0.9 / peak)
+
+
+TAIL = 6.0                                  # seconds the music takes to go, under whoever speaks next
+
+
+def run_on(spec: Dict[str, Any], out: Path) -> None:
+    """A report with the music of what was before it going away underneath, from where that had
+    got to. It used to stop dead as the newsreader came on. {of: the report, kind, from, look}.
+    Its pictures are left as they are, so this takes seconds."""
+    import numpy as np
+    from . import looks
+    got = subprocess.run(["ffmpeg", "-v", "error", "-i", spec["of"], "-map", "0:a:0", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(got, dtype="<f4").reshape(-1, 2).astype(np.float64)
+    with looks.wearing(looks.of(spec)):
+        a = bed(spec["from"] + TAIL, spec["kind"], out.parent.parent / "music")[round(spec["from"] * RATE):][:len(x)]
+    n = len(a)
+    step = RATE // 100
+    loud = np.convolve(np.abs(x[:n:step]).max(axis=1), np.ones(20) / 20, "same")
+    room = np.repeat(1 - 0.45 * np.clip(loud / 0.03, 0, 1), step)[:n]
+    a = a * np.pad(room, (0, n - len(room)), constant_values=1)[:, None] * (np.cos(np.linspace(0, np.pi, n)) / 2 + 0.5)[:, None]
+    x = x.copy()
+    x[:n] += a
+    x *= min(1.0, 0.95 / float(np.abs(x).max() or 1))
+    part = out.with_name(".part-" + out.name)
+    with tempfile.TemporaryDirectory() as d:
+        wav = Path(d) / "sound.wav"
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(2), w.setsampwidth(2), w.setframerate(RATE)
+            w.writeframes((x * 32767).astype("<i2").tobytes())
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", spec["of"], "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                            "-c:a", "flac", "-frame_size", str(BLOCK), "-sample_fmt", "s16", "-f", "matroska", str(part)])
+    if r.returncode != 0:
+        part.unlink(missing_ok=True)
+        raise SystemExit("ffmpeg failed")
+    part.replace(out)
 
 
 _LOOK = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-g", "50", "-bf", "0", "-pix_fmt", "yuv420p", "-threads", "2"]
@@ -174,4 +212,6 @@ def make(spec: Dict[str, Any], out: Path) -> None:
 
 
 if __name__ == "__main__":
-    make(json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]))
+    told = json.loads(Path(sys.argv[1]).read_text())
+    # (The countdown has an "of" as well: how many seconds it is of.)
+    (run_on if isinstance(told.get("of"), str) else make)(told, Path(sys.argv[2]))

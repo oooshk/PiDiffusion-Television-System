@@ -80,7 +80,7 @@ numbers that a section uses can't be written over.
 | Setting | What it does |
 |---|---|
 | **Seconds on each part of a page** | Reading time |
-| **Overnight** | Which pages take turns after closedown, and the music under them. Unless you choose a folder of your own, or None, it is the two tunes that come with the station, turn about |
+| **Overnight** | Which pages take turns after closedown, and the music under them. Unless you choose a folder of your own, or None, it is the two tunes that come with the station, turn about. The folder need not be one the channel takes its programmes from |
 | **Turns subtitles on and off** | A page number that shows subtitles over the picture: 888 in Britain. Empty for none |
 | **Goes round the headlines by itself** | A page number that tours the headlines. Choosing any page stops it |
 

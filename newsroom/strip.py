@@ -193,7 +193,8 @@ class Strip:
         if not on:
             return None
         if on[0] is None:
-            return {"number": on[1], "what": "cards"}
+            import standby                                  # one with its own countdown has no need of this
+            return None if standby.is_one(self.mpv.last_file) and standby.counts(self.mpv.last_file) else {"number": on[1], "what": "cards"}
         pos = self.mpv.get("time-pos")
         if pos is None:
             return None

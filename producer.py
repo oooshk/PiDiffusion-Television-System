@@ -89,7 +89,7 @@ _CREAM = (245, 240, 225)
 
 _DEFAULT_FONT = "fonts/Courier-Bold.ttf"
 
-ELEMENT_TYPES = ("text", "image", "logo", "rect", "clock")
+ELEMENT_TYPES = ("text", "image", "logo", "rect", "clock", "countdown")
 FIT_MODES = ("cover", "contain", "stretch")
 BACKGROUND_TYPES = ("house", "color", "image", "transparent")
 IMAGE_SOURCES = ("static", "poster", "weather_map", "weather_chart", "station_logo", "film")
@@ -103,7 +103,7 @@ IMAGE_SOURCES = ("static", "poster", "weather_map", "weather_chart", "station_lo
 # poster/single-title box model, so it stays on the built-in renderer only.
 CARD_KINDS = ("break_cap", "promo", "weather", "weather_map", "weather_5day",
               "testcard", "startup", "clock", "holder", "catchup",
-              "promo_strap", "promo_lineup", "film_window", "startup_more")
+              "promo_strap", "promo_lineup", "film_window", "startup_more", "standby")
 # Kinds renamed after templates were already designated for them. _load_registry
 # rewrites the old name to the new one on read, so a template tagged before the
 # rename keeps working (and is written back under the new name the next time it
@@ -123,6 +123,7 @@ CARD_KIND_LABELS = {
     "promo_strap": "Promo reel: title strap over the clips (use a transparent background)",
     "promo_lineup": "Promo reel: the evening's line-up at the end",
     "startup_more": "Start-up: a further card, such as the transmitters or the day's programmes",
+    "standby": "Standby or breakdown (shown while the channel has nothing to show)",
     "film_window": "Film in a window, such as the anthem at closedown (add a picture set to Film)",
 }
 
@@ -141,7 +142,7 @@ CARD_KIND_LABELS = {
 # is reached through the step type that owns it (`testcard`, `clock`, …).
 FURNITURE_KINDS = ("testcard", "startup", "clock", "holder", "catchup",
                    "promo_strap", "promo_lineup", "film_window", "startup_more",
-                   "weather", "weather_map", "weather_5day")
+                   "weather", "weather_map", "weather_5day", "standby")
 
 
 def template_pool(template: Dict[str, Any]) -> str:
@@ -351,6 +352,7 @@ KIND_CONTEXT_KEYS = {
     "startup":      (),
     "clock":        (),
     "holder":       (),
+    "standby":      (),
     # The programme being caught up, when it originally went out, and its
     # poster — everything a "Channel A Catch-up" card would want to say about the
     # thing that is about to start.
@@ -1428,6 +1430,27 @@ def _draw_clock_element(draw, el: Dict[str, Any], context: Optional[Dict[str, An
     clock_faces.draw(draw._image, _box(el), el.get("face"), _hex_to_rgb(el.get("color"), _CREAM), now, show_seconds)
 
 
+def countdown_words(el: Dict[str, Any], left: Optional[int], at: Optional[datetime]) -> str:
+    """What a countdown says with `left` seconds to go to `at`; its other words when nobody knows."""
+    if not left or at is None:
+        return str(el.get("waiting") if el.get("waiting") is not None else "SHORTLY")
+    h, m, s = left // 3600, left // 60 % 60, left % 60
+    count = f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+    text = str(el.get("text") or "{count}")
+    return text.replace("{count}", count).replace("{at}", f"{at.hour % 12 or 12}.{at.minute:02d}")
+
+
+def _draw_countdown_element(img, draw, el: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> None:
+    """A count to when the channel has something on. Only a standby card's moves and is right
+    (standby.Live): everywhere else there is nothing to count to, and it says so. The designer
+    sees an example."""
+    ctx = context or {}
+    left, at = ctx.get("count_left"), ctx.get("count_at")
+    if ctx.get("_preview"):
+        left, at = 272, datetime.now().replace(hour=19, minute=30)
+    _draw_text_element(img, draw, {**el, "text": countdown_words(el, left, at)}, ctx)
+
+
 _WEATHER_IMG_CACHE: Dict[str, Any] = {"ts": 0.0, "image": None}
 _WEATHER_IMG_CACHE_SECONDS = 900  # matches teletext_feeds' own weather cache window
 _WEATHER_NONE_SECONDS = 60          # a picture saying there is no weather
@@ -1962,6 +1985,8 @@ def _render_frame(background: Dict[str, Any], elements: List[Dict[str, Any]],
                                      override_image=_frame)
         elif etype == "clock":
             _draw_clock_element(draw, el, context=context)
+        elif etype == "countdown":
+            _draw_countdown_element(img, draw, el, context=context)
         elif etype == "text":
             _draw_text_element(img, draw, el, context=context)
     return img

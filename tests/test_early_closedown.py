@@ -3,7 +3,7 @@ time it was come back to, the logo stayed up over it, and the night's work, begu
 seven in the evening, ran the machine out of memory."""
 import threading
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
@@ -53,6 +53,29 @@ class ComingBack(unittest.TestCase):
         p._channel_number = 8                                       # another channel's is its own
         self.assertEqual(self.left(p, 1000)[0]["type"], "teletext")
         self.assertEqual(p._signed_off.keys(), {7})
+
+    def test_after_midnight_it_is_counted_from_the_evening_before(self):
+        """Channel 4, shut from 23:57 with two hours of teletext and then the test card,
+        was still starting the teletext at seven in the morning (2 January 2027)."""
+        def left(at, p=None, late=True, carried=True):
+            p = p or player()
+            p._closedown_slot = {"time": "00:00", "began": "23:57", "type": "closedown", "carried": True} if carried else {"time": "23:57"}
+            p._joined_late, p._closedown_carried = late, carried
+            with mock.patch.object(direct_playout, "_now_secs", lambda: int(at % 86400)), \
+                    mock.patch.object(direct_playout, "datetime", mock.Mock(now=lambda: datetime(2027, 1, 1) + timedelta(seconds=at))), \
+                    mock.patch.object(direct_playout.time, "time", lambda: 1000.0 + at), \
+                    mock.patch.object(direct_playout.duration_cache, "get_duration", lambda f: 64.0):
+                return p._sign_off_left(STEPS)
+        midnight = 86400
+        self.assertEqual(left(midnight + 7 * 3600), [SNOW])
+        self.assertEqual(left(midnight + 7200), [SNOW])
+        got = left(midnight + 3600)
+        self.assertEqual(got[1:], [SNOW])
+        self.assertAlmostEqual(got[0]["hold"], 7200 - (3780 - 96), delta=1)
+        self.assertAlmostEqual(left(midnight, late=False)[0]["hold"], 7200 - (180 - 96), delta=1)     # watched over midnight
+        p = player()                                                # a film ran over, and it began at 23:59
+        self.assertEqual(left(midnight - 60, p, late=False, carried=False), STEPS)
+        self.assertAlmostEqual(left(midnight + 3600, p)[0]["hold"], 7200 - (3660 - 96), delta=1)
 
     def test_pages_to_the_end_of_the_night_and_no_pages(self):
         self.assertEqual(self.left(player(), 9000, steps=[CLOCK, {"type": "teletext"}, SNOW])[0]["type"], "teletext")

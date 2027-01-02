@@ -289,6 +289,9 @@ def _programmes_for(number: int, window_start: datetime,
     day after the window so a guide opened near midnight is complete in both
     directions.
     """
+    import internet_tv
+    if internet_tv.on(number):
+        return internet_tv.listings(number, window_start, window_end)
     try:
         import channels
         import json
@@ -639,7 +642,7 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_w: int,
 def render_info_banner(title: str, media: str = "", start: Optional[datetime] = None,
                        end: Optional[datetime] = None, now: Optional[datetime] = None,
                        channel_name: str = "", sw: int = WIDTH, sh: int = HEIGHT,
-                       unlisted: bool = False, overrunning: bool = False):
+                       unlisted: bool = False, overrunning: bool = False, live: bool = False):
     """The INFO banner: what is on, when it started and finishes, how far
     through it is, and what it is about.
 
@@ -664,7 +667,7 @@ def render_info_banner(title: str, media: str = "", start: Optional[datetime] = 
         # Waited for properly, not sampled: a single deliberate press deserves
         # the sidecar read the guide's cursor sweep cannot afford. See _plot_for.
         plot = _plot_for(media or "", deadline=_INFO_PLOT_DEADLINE)
-        if not plot and (media or title) and not unlisted:
+        if not plot and (media or title) and not unlisted and not live:
             # Nothing in the library — give the lookup a moment (see
             # synopsis.py). A press that misses it still starts it, so the
             # next INFO has it.
@@ -706,8 +709,8 @@ def render_info_banner(title: str, media: str = "", start: Optional[datetime] = 
         # Times, and how far in — the two facts a viewer who has just walked in
         # actually wants, which is why they are above the synopsis rather than
         # tucked under it.
-        when = ""
-        if start and end:
+        when = "Live from the internet" if live else ""
+        if start and end and not live:
             when = f"{start.strftime('%H:%M')} – {end.strftime('%H:%M')}"
             total = max(1.0, (end - start).total_seconds())
             gone = min(max((now - start).total_seconds(), 0.0), total)
@@ -734,7 +737,7 @@ def render_info_banner(title: str, media: str = "", start: Optional[datetime] = 
             for k, line in enumerate(plot_lines):
                 d.text((x, y + k * int(24 * scale)), line, font=f_body,
                        fill=_TEXT, anchor="la")
-        else:
+        elif not live:
             d.text((x, y), "No synopsis for this one yet.", font=f_body,
                    fill=_TEXT_DIM, anchor="la")
         return img

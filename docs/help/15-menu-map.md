@@ -40,6 +40,7 @@ This channel.
 | | Special days | A line-up for one day, every year |
 | [What's covered](04-schedule.md#whats-covered) | What's covered | What rules and slots find in the library |
 | [News](16-news-channel.md), under the channel's own name | Today's news, Sources, Newsreaders, Weather, Special reports, Your stories, Settings | A channel of rolling news, or of sport. Only there for such a channel |
+| [Internet TV](10-channels-output.md#internet-tv), under the channel's own name | The feed's address, what the guide says, its logo | A channel that shows a live feed. Only there for such a channel, in place of the rest |
 
 ## 🎙 Presentation
 
@@ -52,10 +53,12 @@ This channel.
 | | On-screen logo | The one in the corner |
 | | "Coming up next" banner | The strap near the end of a programme |
 | | Picture look | The set it's watched on |
+| | [Scrambled channel](07-graphics-branding.md#scrambled-channel) | An old decoder's lost picture, when switching or now and then |
 | | Listings times | Round to five minutes |
 | [Producer](07-graphics-branding.md#the-producer) | Your designs | Every card, to preview, edit or delete |
+| | [Animated trailers](05-junctions-continuity.md#designing-an-animated-one) | Your own moving look for the trailers |
 | | Design studio | Design a card, and see it move |
-| [Junctions](05-junctions-continuity.md#sequences) | What plays between programmes | The idents, cards and adverts between programmes, in breaks, at start-up and closedown |
+| [Junctions](05-junctions-continuity.md#sequences) | What plays between programmes | The idents, cards and adverts between programmes, in breaks, at start-up and closedown, and what is shown when there is nothing to show |
 | [Advert breaks](06-adverts-breaks.md) | Advert Breaks | Length, number, and what fills a gap between programmes |
 | [Trailers](05-junctions-continuity.md#trailers) | Promo trailers | The evening's trailers |
 | [Announcer](05-junctions-continuity.md#the-announcer) | Voice-over | Who speaks, and how |

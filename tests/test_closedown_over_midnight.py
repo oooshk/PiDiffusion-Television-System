@@ -229,7 +229,7 @@ class PastMidnight(unittest.TestCase):
         p = GoodnightClock().player()
         p._scheduler, p._scanner = mock.Mock(), mock.Mock()
         p.mpv.get.return_value = 1
-        p._pick_from_source = lambda s: {"path": "/m.mp4"}
+        p._night_track = lambda s: {"path": "/m.mp4"}
         p._safe_exists = lambda f: True
         p._live_teletext_specs = lambda *a: [(301, 1), (302, 1)]
         p._other_tracks = lambda *a: []

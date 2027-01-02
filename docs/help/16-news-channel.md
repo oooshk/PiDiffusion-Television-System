@@ -33,7 +33,7 @@ programmes are left out from then on, until you turn it off and build again.
 The first stories appear in a few minutes, and the first half hour a few minutes after
 that: give it a quarter of an hour before you put the channel on the television. PDNN shows
 its own *News on its way* cards until then, with the time of the first news and a count
-down to it. The time is worked out from how fast your machine is drawing, so it can move to
+down to it, or your own [standby](05-junctions-continuity.md#standby-or-breakdown) if you have made one. The time is worked out from how fast your machine is drawing, so it can move to
 the next half hour; the news starts on the half hour, not the moment it is ready. Until
 a story has a report of its own its summary is read over a page, so the first half hour
 is mostly news in brief, and the next ones fill out as the newsreaders catch up.
@@ -72,8 +72,9 @@ It is quicker if you turn over to it.
    jackets and the desk. For a news without them, choose **Billboard** under **Settings**. *And finally* is
    last, with two lighter stories, and different ones the next hour.
 3. The weather, on a map.
-4. The rest in brief, each story on a page while its summary is read. Only when there are
-   few reports do the headlines come round again, every seven minutes or so.
+4. Some of the rest in brief, each story on a page while its headline and summary are read. The
+   *And finally* stories are never in brief. When there are too few reports to fill the half
+   hour, the headlines and the reports come round again.
 5. A countdown to the next headlines, or to a special report.
 
 Reports are made all the time and kept. New ones go in at the next half hour, the ones told
@@ -220,7 +221,7 @@ section, until the day you choose.
 | **If the next half hour isn't ready** | Repeat the last one until it is, repeat it once and then show the stand-by cards, or go straight to the cards. They count down to the news. One that is finished late still goes out, at the next half hour. Only what has been on while the channel was being watched counts as shown: turn over to it, and the last news there is starts at once |
 | **Keep making the news** | Even when another channel is being watched. Without it the news is only made again every three hours until you turn over to it |
 | **Share reports of sport** | If you have a sports channel as well. See [A sports channel](#a-sports-channel) |
-| **Clear out all the news** | Throws out every story, report, recording and picture the channel has made, and starts again. It asks first, and cannot be undone. Your settings, your own stories and your special reports are kept, and so is the programme that is on, until the next new one. The first one after it is mostly news in brief: the reports take an hour or two to build up |
+| **Clear out all the news** | Throws out every story, report, recording and picture the channel has made, and starts again. It asks first, and cannot be undone. Your settings, your own stories and your special reports are kept. The stand-by cards are shown straight away, until the new news is ready. The first of that is mostly news in brief: the reports take an hour or two to build up |
 
 ## How it works with your other channels
 

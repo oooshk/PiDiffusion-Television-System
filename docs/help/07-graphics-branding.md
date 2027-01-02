@@ -105,6 +105,24 @@ curve, softness, glow, snow and flicker. Nothing reaches the channel until you p
 No file is altered. Files with 50 pictures a second get a lighter version by
 themselves, because a Raspberry Pi has half the time to draw each one.
 
+## Scrambled channel
+
+An old satellite decoder losing its place: the picture cut into strips and slid sideways,
+in the wrong colours, with static and a message. The programme runs on underneath, so
+nothing is late or missed. Each choice is separate, each channel has its own, and all are
+off to begin with.
+
+| Choice | What it does |
+|---|---|
+| **When you switch to this channel** | Never, sometimes (about one time in three) or every time. The picture clears after about two seconds |
+| **During its programmes** | Never, rarely, sometimes, often, or all the time. Except for *all the time*, it lasts a few seconds |
+| **Sound meanwhile** | Muffled, hissing, or left alone |
+| **Show a message** | Two lines of your own, such as CHANNEL SCRAMBLED |
+| **Over the news and announcements too** | Otherwise those are always left clear. The closedown, test card and standby are never scrambled |
+
+**📡 Do it now, on the TV** scrambles whatever is on the television for a few seconds, and
+pressing it again clears it. It can be a [Quick button](09-live-control.md#quick-buttons) too.
+
 ## Listings times
 
 Rounds times to five minutes, as printed listings did: 8.58 is billed as 9.00. A
@@ -143,6 +161,7 @@ the station's own version everywhere:
 | Test card | Everywhere a test card is shown |
 | Start-up caption | Start of the day |
 | Holder | "Please wait", while something is being prepared |
+| Standby or breakdown | While the channel has nothing to show. See [Standby](05-junctions-continuity.md#standby-or-breakdown) |
 
 Tick the same purpose on several cards and one is picked at random each time. With
 nothing ticked, the card is only shown when you ask for it, from **On Air › Live** or

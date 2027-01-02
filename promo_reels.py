@@ -89,10 +89,11 @@ def settings(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         if key == "per_evening" and got <= 0:           # none a night is another way to say off
             out["enabled"], got = False, normal
         out[key] = max(least, min(most, got))
-    from playout.promo_looks import LOOKS, MIX, PLAIN
-    out["look"] = cfg.get("promo_reels_look") if cfg.get("promo_reels_look") in (*LOOKS, MIX) else PLAIN
+    from playout.promo_looks import MIX, PLAIN, every
+    looks = every()
+    out["look"] = cfg.get("promo_reels_look") if cfg.get("promo_reels_look") in (*looks, MIX) else PLAIN
     kept = cfg.get("promo_reels_mix")
-    out["mix"] = [k for k in LOOKS if k in (kept if isinstance(kept, list) else [])]
+    out["mix"] = [k for k in looks if k in (kept if isinstance(kept, list) else [])]
     if out["look"] == MIX and not out["mix"]:
         out["look"] = PLAIN
     out["voice"] = str(cfg.get("promo_reels_voice") or "")      # none: whoever is on the rota
@@ -123,15 +124,16 @@ def as_rules(asked: Dict[str, Any]) -> Dict[str, Any]:
                 raise ValueError(f"{key.replace('_', ' ')} must be between {least} and {most}")
             out[rule] = got
     if "look" in asked:
-        from playout.promo_looks import LOOKS, MIX
-        if asked["look"] not in (*LOOKS, MIX):
+        from playout.promo_looks import MIX, every
+        if asked["look"] not in (*every(), MIX):
             raise ValueError("there is no such look")
         out["promo_reels_look"] = asked["look"]
     if "mix" in asked:
-        from playout.promo_looks import LOOKS
-        if not isinstance(asked["mix"], list) or any(k not in LOOKS for k in asked["mix"]):
+        from playout.promo_looks import every
+        looks = every()
+        if not isinstance(asked["mix"], list) or any(k not in looks for k in asked["mix"]):
             raise ValueError("there is no such look")
-        out["promo_reels_mix"] = [k for k in LOOKS if k in asked["mix"]]
+        out["promo_reels_mix"] = [k for k in looks if k in asked["mix"]]
     if asked.get("look") == "mix" and len(out.get("promo_reels_mix") or []) < 2:
         raise ValueError("tick at least two looks to mix")
     if "voice" in asked:
@@ -562,10 +564,10 @@ def _short(title: str, limit: int = 42) -> str:
 
 def house_style() -> str:
     """Which house design goes with the look of this channel's trailers."""
-    from playout.promo_looks import LOOKS
+    from playout.promo_looks import MIX, about
     now = settings()
-    look = now["look"] if now["look"] in LOOKS else (now["mix"] or [""])[0]
-    return "bars" if LOOKS.get(look, {}).get("family") == "four" else "blue"
+    look = now["look"] if now["look"] != MIX else (now["mix"] or [""])[0]
+    return about(look).get("house", "blue")
 
 
 def card(kind: str, context: Dict[str, Any], out: Path) -> Path:
@@ -741,10 +743,12 @@ def _logo() -> str:
 
 
 def _logo_now(look: str) -> str:
-    """The logo a trailer in this look would have, and when it was drawn; "" if none shows."""
+    """The logo a trailer in this look would have, and when it was drawn; "" if none
+    shows. For one of the channel's own designs, what that is at present as well."""
+    import trailer_looks
     from playout import promo_looks
-    mark = "" if look == promo_looks.PLAIN else _logo()
-    return f"{mark}@{Path(mark).stat().st_mtime:.0f}" if mark else ""
+    mark, mine = "" if look == promo_looks.PLAIN else _logo(), trailer_looks.get(look)
+    return (f"{mark}@{Path(mark).stat().st_mtime:.0f}" if mark else "") + (f"#{trailer_looks.mark(mine)}" if mine else "")
 
 
 def _dressing(look: str) -> Tuple[str, str, Dict[str, dict]]:
@@ -754,7 +758,8 @@ def _dressing(look: str) -> Tuple[str, str, Dict[str, dict]]:
     from playout import promo_looks
     if look == promo_looks.PLAIN:
         return look, "", {}
-    mark = _logo()
+    import trailer_looks
+    mark = (trailer_looks.get(look) or {}).get("logo") or _logo()
     try:
         if not mark:
             raise RuntimeError("the channel has no logo")
@@ -1059,7 +1064,10 @@ def make_day(player: Any, day: datetime, busy_when: Optional[Callable[[], bool]]
     """Every channel's booked reels for `day`; how many are ready."""
     import channels
     done = 0
+    import internet_tv
     for c in channels.load()["channels"]:
+        if internet_tv.on(c["number"]):
+            continue
         try:
             done += _make_channel(player, c["number"], day, busy_when, stop)
         except Exception:  # noqa: BLE001 - one channel's trouble is not the other's

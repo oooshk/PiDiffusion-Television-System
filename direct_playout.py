@@ -38,7 +38,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import codec_cache
 import duration_cache
@@ -50,6 +50,8 @@ from playout.asset_pipeline import COLOR_ARGS
 from playout.catchup import CatchupMixin
 from playout.handover import HandoverMixin
 from playout.opening import OpeningMixin
+from playout.scrambled import ScrambledMixin
+from playout.standing_by import StandbyMixin
 
 logger = logging.getLogger("direct_playout")
 
@@ -488,6 +490,7 @@ class MpvIPC:
 
     # ---- the picture look (picture_look.py) ----
     tape_shader: Optional[str] = None       # the look of the tape that is in, if one is
+    scrambled: Optional[Callable[[], Optional[str]]] = None     # asks scrambler.py for its shader, if it is on
     _look_worn: Optional[tuple] = None      # what mpv was last told; None = not known
 
     def look_apply(self, path: Optional[str] = None) -> None:
@@ -497,10 +500,11 @@ class MpvIPC:
         try:
             import channels
             import picture_look
-            fast = bool(self.tape_shader) or picture_look.is_fast(path or self.last_file)
+            scrambled = self.scrambled() if self.scrambled else None
+            fast = bool(self.tape_shader or scrambled) or picture_look.is_fast(path or self.last_file)
             look = picture_look.for_player(channels.current_number(), fast=fast)
-            # The tape first: it is the tape that is watched on the set.
-            shaders = ([self.tape_shader] if self.tape_shader else []) + look["shaders"]
+            # The tape first, or the scrambling: that is what is watched on the set.
+            shaders = [x for x in (self.tape_shader, scrambled) if x] + look["shaders"]
             worn = (tuple(shaders), look["saturation"])
             if worn == self._look_worn:
                 return
@@ -850,6 +854,23 @@ class MpvIPC:
     loads = 0       # how many files it has been given: see DirectPlayout._new_picture_up
     next_gain = 0.0     # dB for the next file only, after the levelling and beside the volume
 
+    feed_url: Optional[str] = None      # while a live feed is what was last put on
+    FEED = "internet-tv"                # what last_file says then: an address can hold a password
+
+    def loadfeed(self, url: str, options: str) -> None:
+        """Put a live feed from the network on. See internet_tv.py."""
+        self.last_file, self.feed_url, self.next_gain = os.path.abspath(self.FEED), url, 0.0
+        self.look_apply(self.last_file)
+        r = self.command("loadfile", url, "replace", -1, options)
+        if r is not None and r.get("error") not in (None, "success"):
+            logger.warning("mpv refused the feed's settings (%s)", r.get("error"))
+        self.loads += 1
+
+    def showing_last(self) -> bool:
+        """Whether what was last put on is what it has open."""
+        on = str(self.get("path") or "")
+        return on == self.feed_url if self.feed_url else os.path.abspath(on) == self.last_file
+
     def loadfile(self, path: str, start: float = 0.0) -> None:
         """`start` is where in the file to open it, for a picture that must not
         show the file's own beginning first."""
@@ -865,6 +886,7 @@ class MpvIPC:
         # — and the Rundown compares this against schedule rows, which are
         # always absolute. Normalising here means the comparison can be a plain
         # equality rather than every reader guessing which form it got.
+        self.feed_url = None
         try:
             self.last_file = os.path.abspath(path)
         except Exception:  # noqa: BLE001 — a bookkeeping detail, never the picture
@@ -1513,7 +1535,7 @@ def _ensure_static_clip() -> Optional[str]:
         return None
 
 
-class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
+class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin, ScrambledMixin, StandbyMixin):
     """Plays today's schedule as a live channel: resolves each slot to source
     files LAZILY (no whole-day probing), plays them straight through mpv, seeks
     into the current programme by wall-clock, and advances slot-by-slot. Advert
@@ -2491,6 +2513,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
 
         def _land():
             tuner = self._tuner if style == "tune" else None
+            scrambled = None
             try:
                 if style == "snow":
                     time.sleep(self._CHANNEL_INTERLUDE_SECONDS)
@@ -2519,6 +2542,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 loads = self.mpv.loads
                 if held and ours:
                     self._joining = True
+                    if not handing_over:
+                        scrambled = self._scramble_arriving()
                     r = self.return_to_schedule()
                     if r.get("error"):
                         logger.warning("Channel landing (ch %s): the interlude would not clear — "
@@ -2530,7 +2555,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                     # in" line right after says whether it did.
                     logger.info("Channel landing (ch %s): the interlude had already gone; "
                                 "leaving the run loop to it", chan["number"])
-                if held and ours and self._new_picture_up(loads, seq):
+                up = held and ours and self._new_picture_up(loads, seq)
+                if held and ours and not up and tuner is not None:
+                    up = self._old_picture_gone(loads, seq)
+                if up:
                     logger.info("Channel %s was on screen %.1fs after the button (%s)",
                                 chan["number"], time.time() - pressed, style)
                 if self._switch_seq != seq:
@@ -2540,6 +2568,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 if tuner is not None:
                     self._picture_moving(seq)
                     tuner.land()
+                if scrambled and up:
+                    self._scramble_landed(scrambled)
+                    scrambled = None
+                if tuner is not None:
                     time.sleep(tuner.IN)
                 # The number stays over the first seconds of the new channel,
                 # then clears itself — no band, no programme name.
@@ -2557,6 +2589,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                     self._tuning = False
                     if tuner is not None:
                         tuner.land()    # whatever happened, the snow comes off
+                    if scrambled:
+                        self._scrambler.stop()
         threading.Thread(target=_land, daemon=True, name="channel-switch").start()
         logger.info("Channel change: %s -> %s '%s'", from_number,
                     chan["number"], chan["name"])
@@ -2585,10 +2619,24 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         until = time.time() + self._NEW_PICTURE_MAX_SECONDS
         while time.time() < until and self._switch_seq == seq and not self._stop.wait(0.05):
             if (self.mpv.loads > loads and not self.mpv.get("seeking")
-                    and self.mpv.get("time-pos") is not None
-                    and os.path.abspath(str(self.mpv.get("path") or "")) == self.mpv.last_file):
+                    and self.mpv.get("time-pos") is not None and self.mpv.showing_last()):
                 return True
         return False
+
+    def _old_picture_gone(self, loads: int, seq: int) -> bool:
+        """The new channel is very late. Take the old one off behind the snow, and go on
+        waiting for the new one. The snow used to clear on time whatever was behind it:
+        Whizzbang was 55 seconds making its test card, and for half a minute of that
+        Matinee's film was on again (2 January 2027, 00:49)."""
+        was = self.mpv.last_file
+        black = _ensure_blackout_clip(10.0)
+        # Nothing loaded, nor being loaded: the file's name is set as a load begins.
+        if black and self._switch_seq == seq and self.mpv.loads == loads and self.mpv.last_file == was:
+            logger.warning("Channel %s has no picture %.0fs after the change: the last channel's is taken off",
+                           self._channel_number, self._NEW_PICTURE_MAX_SECONDS)
+            self.mpv.loadfile(black)        # it stands on its last frame: keep-open
+            loads = self.mpv.loads
+        return self._new_picture_up(loads, seq)
 
     _MOVING_MAX_SECONDS = 2.5
 
@@ -2701,6 +2749,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             logger.exception("Could not record the current channel")
         self._channel_number = chan["number"]
         self._channel_gen += 1
+        import continuity_tts
+        continuity_tts.look_again()
         try:
             path = Path(channels.config_path("schedule.json", chan["number"]))
             if self._scheduler is not None:
@@ -2786,6 +2836,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         except Exception:  # noqa: BLE001
             logger.debug("Could not start the slack-fill pool build after a channel switch", exc_info=True)
         self._make_holder()
+        self._make_testcard()
 
     def channel_info(self) -> dict:
         """What's on air, channel-wise — for /api/channels and the UI chrome."""
@@ -2946,6 +2997,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             now = datetime.now()
             # An hour either side: enough to catch a film that started before
             # the window and to name what is on at the moment of a junction.
+            import internet_tv
+            live = internet_tv.on(self._channel_number)
             progs = epg.programmes_between(self._channel_number,
                                            now - timedelta(hours=8),
                                            now + timedelta(hours=1)) or []
@@ -2995,7 +3048,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             img = epg.render_info_banner(cur.get("title") or "", cur.get("media") or "",
                                          cur.get("start"), cur.get("end"), now, cname,
                                          sw, sh, unlisted=bool(cur.get("unlisted")),
-                                         overrunning=bool(cur.get("overrunning")))
+                                         overrunning=bool(cur.get("overrunning")), live=live)
             if img is None:
                 return {"error": "Could not draw the banner"}
             raw = self._overlay_bytes("/tmp/tvstation-info.bgra",
@@ -4307,6 +4360,9 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             f = st.get("focused")
         if not f:
             return {"error": "Nothing selected"}
+        import internet_tv
+        if f.get("channel") is not None and internet_tv.on(int(f["channel"])):
+            f = {**f, "airing": True}       # live, whatever day the cursor is on
         # ON NOW: go and watch it, do not start it again. Replaying a programme
         # from the beginning when it is half way through is never what OK
         # means on a guide — you pressed it to get to the thing, not to
@@ -4780,7 +4836,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         # instant. Background, deduplicated, most-recent-first — see synopsis.py.
         try:
             _ff = info.get("focused") or {}
-            if _ff.get("media") or _ff.get("title"):
+            import internet_tv
+            if (_ff.get("media") or _ff.get("title")) and not internet_tv.on(_ff.get("channel")):
                 import synopsis
                 synopsis.prefetch(_ff.get("media"), _ff.get("title"))
         except Exception:  # noqa: BLE001
@@ -5037,6 +5094,11 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             f = dict((getattr(self, "_epg_state", None) or {}).get("focused") or {})
             if not f or base is None:
                 return {"error": "Nothing selected"}
+        import internet_tv
+        if f.get("channel") is not None and internet_tv.on(f["channel"]):
+            self._say(f"{f.get('title')}  \u00b7  live from the internet", 6000, "OK  watch it")
+            return {"status": "shown"}
+        with self._epg_lock:
             self._epg_card_token = token = getattr(self, "_epg_card_token", 0) + 1
         import synopsis
         details = synopsis.describe(f.get("media"), f.get("title"))
@@ -6985,8 +7047,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 # out. Never voiced, as before (_card_with_default_vo).
                 if self._is_clock_card(step):
                     reel_clip = self._clock_reel_clip(step, template_id=aid, card=True)
-                    if reel_clip:
-                        return [reel_clip]
+                    if reel_clip is not None:
+                        return [reel_clip] if reel_clip else []
                 # A sequence that's nothing but a closing card (no
                 # fade/bumper/ad-break before it) never takes the
                 # split/pre-build path in _play_programme_junction_inner
@@ -7045,8 +7107,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 # _clock_reel_clip. A long hold (a closedown clock) is a
                 # one-off build as before, still static unless the step ticks.
                 reel_clip = self._clock_reel_clip(step)
-                if reel_clip:
-                    return [reel_clip]
+                if reel_clip is not None:
+                    return [reel_clip] if reel_clip else []
                 try:
                     import producer
                     design = producer.clock_template_id()
@@ -7438,9 +7500,13 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                         return []
                 if path and step.get("window") and self._safe_exists(path):
                     from playout import film_window
-                    framed = film_window.ensure(path)
+                    on_air = getattr(getattr(self, "_junction_build_local", None), "airs", None) is not None
+                    framed = film_window.ready(path) if on_air else film_window.ensure(path)
                     if framed:
                         return [framed]
+                    if on_air:
+                        logger.info("The window for %s is not made yet: it is shown as it is", Path(path).name)
+                        self._keep_closedowns_ready(now=True)
                 if path and self._safe_exists(path):
                     # A silent library file closes the audio device and costs
                     # the NEXT clip its opening — see _with_silent_audio.
@@ -8022,6 +8088,12 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         self.mpv.command("overlay-remove", 0)
         self.mpv.command("osd-overlay", 1, "none", "")
 
+    _feed: Optional[dict] = None    # while this is an Internet TV channel: see internet_tv.play
+
+    def _no_signal(self) -> Optional[str]:
+        """Snow, until the card that says a feed is not answering has been made."""
+        return _ensure_static_clip()
+
     def _dog_belongs_here(self) -> bool:
         """Whether the channel's mark belongs over what is currently on screen.
 
@@ -8067,7 +8139,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 self._dog_programme = programme
                 gc = self._graphics_config()
                 show = gc.get("dog_show")
-                if (self._closing_down and gc.get("dog_hide_closedown")) or self._news_playing():
+                if ((self._closing_down and gc.get("dog_hide_closedown")) or self._news_playing()
+                        or (self._feed is not None and not self._feed["logo"])):
                     self._dog_off()         # (the news has the station's name on every page)
                 elif show not in self._DOG_SHOW or show == "always":
                     self._set_dog_inner(gc)
@@ -8119,6 +8192,11 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             self._dog_off()
             return
         self._dog_up = True
+        if self._scramble_hides_logo:       # up, but behind a scrambled picture: see playout/scrambled.py
+            self._stop_dog_anim()
+            self.mpv.command("overlay-remove", 0)
+            self.mpv.command("osd-overlay", 1, "none", "")
+            return
         if mode == "image":
             sw = int(self.mpv.get("osd-width") or 1920)
             sh = int(self.mpv.get("osd-height") or 1080)
@@ -9029,7 +9107,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             over = (_slot_secs(last) + int(last.get("duration") or 0) * 60 - 86400) if last else 0
             if (over > 0 and last.get("type") == "closedown" and head and _slot_secs(head[0]) > 0
                     and head[0].get("type") != "closedown"):
-                return [{**last, "time": "00:00", "duration": over // 60, "carried": True}] + head
+                return [{**last, "time": "00:00", "duration": over // 60,
+                         "carried": True, "began": last.get("time")}] + head
             return head
         tail_end = _slot_secs(tail[-1]) + int(tail[-1].get("duration") or 0) * 60
         out = list(tail)
@@ -9226,7 +9305,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._now_next_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-now-next").start()
+        self._prime_thread(_work, "prime-now-next")
 
     def _build_coming_up_step(self, count: int) -> List[str]:
         """The multi-slide "coming up later" line-up from the current point in
@@ -9416,7 +9495,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._tomorrow_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-tomorrow").start()
+        self._prime_thread(_work, "prime-tomorrow")
 
     def _pick_producer_template(self, pool: str) -> Optional[str]:
         """The id of a Producer template drawn at random from `pool` ("promo"
@@ -9741,7 +9820,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._junction_card_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-junction-card").start()
+        self._prime_thread(_work, "prime-junction-card")
 
     def _prime_ident_vo_async(self, next_title: Optional[str]):
         """Pre-generate the ident-vo line for the upcoming programme ahead
@@ -9774,7 +9853,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._ident_vo_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-ident-vo").start()
+        self._prime_thread(_work, "prime-ident-vo")
 
     # How a sequence's `when` (or a weather template's kind) names one segment.
     # Shared by the primer and the builder so they cannot drift apart — if they
@@ -10023,7 +10102,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._weather_vo_priming = False
 
-        threading.Thread(target=_work, daemon=True, name="weather-vo-prime").start()
+        self._prime_thread(_work, "weather-vo-prime")
 
     # The kind of Producer template each segment is drawn from.
     _WEATHER_SEG_KINDS = {"map": "weather_map", "five_day": "weather_5day"}
@@ -10114,7 +10193,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                     logger.exception("Evening promo prime failed")
                 finally:
                     self._evening_promo_priming = None
-            threading.Thread(target=_work, daemon=True, name="prime-evening-promo").start()
+            self._prime_thread(_work, "prime-evening-promo")
         except Exception:  # noqa: BLE001
             logger.exception("Evening promo prime scheduling failed")
 
@@ -10164,7 +10243,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._closedown_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-closedown").start()
+        self._prime_thread(_work, "prime-closedown")
 
     @staticmethod
     def _sign_off_epoch(closing: dict) -> float:
@@ -10247,7 +10326,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._transition_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-transition").start()
+        self._prime_thread(_work, "prime-transition")
 
     def _prime_vo_async(self, title: Optional[str]):
         """Generate the 'coming up next on <station>, <title>' line for an
@@ -10274,7 +10353,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             finally:
                 self._vo_priming = None
 
-        threading.Thread(target=_work, daemon=True, name="prime-vo").start()
+        self._prime_thread(_work, "prime-vo")
 
     def _coming_up_clip(self, title: str) -> Optional[Tuple[str, str]]:
         """(an ident with the line for what is next over it, the line), or None."""
@@ -10366,7 +10445,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 finally:
                     self._slides_priming_key = None
 
-            threading.Thread(target=_work, daemon=True, name="prime-junction-slides").start()
+            self._prime_thread(_work, "prime-junction-slides")
         except Exception:  # noqa: BLE001 — priming must never disturb playout
             logger.debug("Could not start junction slide priming", exc_info=True)
 
@@ -11583,7 +11662,9 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 # pause TRUE; a clip starved by a slow NAS has core-idle TRUE.
                 # Only a genuinely stuck player has all three false while
                 # time-pos refuses to move.
-                if proc_alive and not idle:
+                # A live feed stops and starts with whoever sends it, and internet_tv.py
+                # watches that: it is no reason to start the player again.
+                if proc_alive and not idle and not (self._feed or {}).get("up"):
                     pos = self.mpv.get("time-pos")
                     playing = (self.mpv.get("pause") is False
                                and self.mpv.get("core-idle") is False
@@ -11865,6 +11946,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         if not getattr(self, "_handover_thread_up", False):
             self._handover_thread_up = True
             threading.Thread(target=self._handover_loop, daemon=True, name="handover").start()
+            threading.Thread(target=self._scramble_loop, daemon=True, name="scrambled").start()
+            threading.Thread(target=self._standby_loop, daemon=True, name="standby").start()
         # Fill the advert rotation now, not at the first break: drawing it
         # cold was a ~7s blank hold after the fade (2026-12-02).
         self._top_up_advert_bag_async()
@@ -11961,6 +12044,13 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 finally:
                     _phase[label] = time.time() - t
 
+            import internet_tv
+            if internet_tv.on(self._channel_number):     # a live feed: nothing below is for it
+                self._tuned_gen = self._channel_gen
+                last_tuned_day = None
+                internet_tv.play(self)
+                continue
+
             _timed("deps", self._ensure_deps)
             # Nothing playable reachable at all — the power-cut case, where the
             # Pi is up in seconds and the shares are not. Put an apology
@@ -11995,7 +12085,9 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 # as a fault, where a test card reads as a station that simply
                 # is not broadcasting yet. Looped, so it cannot EOF to black
                 # while we wait for a schedule to appear.
-                card = self._testcard_file()
+                import standby
+                own = standby.ready(self._channel_number)
+                card = str(own) if own else self._testcard_file()
                 # That call can be SLOW the first time a channel needs a card —
                 # it renders and normalizes a clip, measured at 28s. The channel
                 # can change while it runs, and this pass's `slots` belong to the
@@ -12595,6 +12687,58 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         self._running = False
         self.mpv.stop()
 
+    def _prime_thread(self, work: Any, name: str) -> None:
+        """Run `work` in the background for the channel that is on. Once it is left,
+        what has not been begun is given up."""
+        gen = getattr(self, "_channel_gen", 0)
+
+        def run() -> None:
+            import continuity_tts
+            with continuity_tts.while_wanted(lambda: getattr(self, "_channel_gen", 0) == gen):
+                work()
+        threading.Thread(target=run, daemon=True, name=name).start()
+
+    _KEEP_READY_SECS = 1800.0
+    _keep_ready_at = 0.0
+    _keep_ready_job: Optional[threading.Thread] = None
+
+    def _keep_closedowns_ready(self, now: bool = False) -> None:
+        """Have what a closedown cannot wait for made ahead, on EVERY channel: its test
+        card, and a film shown in a window. Both are kept until the design, logo or name
+        changes, so this is nearly always only a look. Made when the picture can spare it,
+        never when a channel is turned to."""
+        job = self._keep_ready_job
+        if (job is not None and job.is_alive()) or (
+                not now and time.monotonic() - self._keep_ready_at < self._KEEP_READY_SECS and self._keep_ready_at):
+            return
+        self._keep_ready_at = time.monotonic()
+        first = getattr(self, "_channel_number", 0)
+
+        def work() -> None:
+            import channels
+            import picture_guard
+            import saved_sequences
+            from playout import film_window
+            for number in sorted((c["number"] for c in channels.list_channels()), key=lambda n: (n != first, n)):
+                try:
+                    with channels.scoped(number):
+                        days = json.loads(Path(channels.config_path("schedule.json", number)).read_text())
+                        if not any(s.get("type") == "closedown" for d in days.values() if isinstance(d, list) for s in d):
+                            continue        # the news never closes
+                        picture_guard.wait("the closedowns", light_only=True, stop=self._stop.is_set)
+                        if self._stop.is_set():
+                            return
+                        self._testcards = {**self._testcards, number: self._testcard_file(number)}
+                        seq = saved_sequences.sequence_for_moment("closedown") or {}
+                        for step in seq.get("steps") or []:
+                            path = step.get("path")
+                            if step.get("window") and path and self._safe_exists(path) and not film_window.ready(path):
+                                film_window.ensure(path, spare=True)
+                except Exception:  # noqa: BLE001 - it is made on the night, or done without
+                    logger.warning("Channel %s's closedown could not be made ready", number, exc_info=True)
+        self._keep_ready_job = threading.Thread(target=work, daemon=True, name="closedowns-ready")
+        self._keep_ready_job.start()
+
     def _prime_next(self, slots: List[dict], idx: int, next_title: Optional[str]) -> None:
         """Start making what the junction after slot `idx` will need."""
         self._prime_vo_async(next_title)
@@ -12615,6 +12759,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         self._prime_clock_reel_async(slots, idx)
         self._prime_closedown_async(slots, idx)
         self._prime_closedown_clock_async(slots, idx)
+        self._keep_closedowns_ready()
         # Weather was the one continuity line with no primer, so a
         # forecast card was always cold TTS at the junction — which,
         # now that a late line is dropped rather than waited for, meant
@@ -14199,7 +14344,32 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
     # net in _health_restart rather than this timer.
     _RENDER_GRACE_SECONDS = 240
 
-    def _testcard_file(self) -> Optional[str]:
+    _testcards: Dict[int, str] = {}     # {channel: its test card, made}
+    _testcard_jobs: Dict[int, threading.Thread] = {}
+
+    def _make_testcard(self, wait: float = 0.0) -> Optional[str]:
+        """This channel's test card, if it is made or can be had in `wait` seconds. Made
+        in the background, like _make_holder's card and for the same reason: Whizzbang's
+        took 47 seconds of the last channel's picture (2 January 2027, 00:49)."""
+        number = getattr(self, "_channel_number", 0)
+        job = self._testcard_jobs.get(number)
+        if job is None or not job.is_alive():
+            def work():
+                try:
+                    import channels
+                    with channels.scoped(number or None):
+                        self._testcards = {**self._testcards, number: self._testcard_file(number)}
+                except Exception:  # noqa: BLE001
+                    logger.exception("Test card could not be made ready")
+            job = threading.Thread(target=work, daemon=True, name="test-card")
+            self._testcard_jobs = {**self._testcard_jobs, number: job}
+            job.start()
+        if wait:
+            job.join(wait)
+        f = self._testcards.get(number)
+        return f if f and self._safe_exists(f) else None
+
+    def _testcard_file(self, number: Optional[int] = None) -> Optional[str]:
         """The cached 'Please Stand By' test card as a playable file — rendered
         once then instant. Used as an immediate on-screen holder while a nicer
         card renders, and as the slack fallback.
@@ -14216,17 +14386,18 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         The name comes from the channel REGISTRY rather than station_identity,
         which resolves through the same fallback and would have answered "Channel A"
         for every channel that has not overridden its branding."""
+        number = self._channel_number if number is None else number
         try:
             from playout.testcard import ensure_testcard
             name, owns_templates = None, True
             try:
                 import channels
-                chan = channels.get(self._channel_number)
+                chan = channels.get(number)
                 if chan:
                     name = chan.get("name")
-                owns_templates = (channels.is_default(self._channel_number)
+                owns_templates = (channels.is_default(number)
                                   or channels.owns("producer_templates.json",
-                                                   self._channel_number))
+                                                   number))
             except Exception:  # noqa: BLE001 — fall back to the old behaviour
                 pass
             m = ensure_testcard(_RENDER_CACHE_DIR, channel_name=name,
@@ -14321,6 +14492,10 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         f = self._make_holder(wait)
         if f:
             return f, "designated Producer holder card"
+        if moment == "closedown" and not self._make_testcard(wait):
+            f = _ensure_blackout_clip(10.0)
+            if f:
+                return f, "a blank screen, while the test card is made"
         if moment != "closedown":
             # Ten seconds is plenty: the caller loops it, and a longer clip is
             # only a bigger file to seek around in.
@@ -14329,7 +14504,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 return f, "a blank screen"
             logger.warning("Junction holder for '%s': could not build the blank screen — "
                            "falling back to the test card", moment)
-        f = self._testcard_file()
+        f = self._make_testcard() if moment == "closedown" else None
+        f = f or self._testcard_file()
         if f:
             if moment == "closedown":
                 # The ONE moment where a test card is the correct holder — the
@@ -14385,10 +14561,21 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             return pick[1], pick[2]
         f, what = self._holder_file(moment)
         # (A blank shown only until the card is made is not kept to.)
-        making = self._holder_jobs.get(getattr(self, "_channel_number", 0))
+        making = (self._testcard_jobs if moment == "closedown" else self._holder_jobs).get(getattr(self, "_channel_number", 0))
         self._holder_pick = (moment, f, what) if f and not (
             "blank" in what and making is not None and making.is_alive()) else None
         return f, what
+
+    _holder_pick: Optional[tuple] = None
+
+    def _better_holder(self, moment: str, aired: int) -> bool:
+        """The blank screen of a closedown that has shown nothing yet, and the card it
+        stood in for has been made since."""
+        if aired or self._holder_pick or moment != "closedown":
+            return False
+        number = getattr(self, "_channel_number", 0)
+        card = self._holders.get(number) or self._testcards.get(number)
+        return bool(card) and self.mpv.get("path") != card
 
     def _ensure_junction_holder(self, moment: str, reason: str = "waiting for the next step to build") -> None:
         """Put a looping holding picture up while the play loop waits for the
@@ -14405,6 +14592,9 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 return
             already = bool(self._holder_pick)
             holder, what = self._sticky_holder_file(moment)
+            broken = self._standby_for_a_wait(moment)
+            if broken:
+                holder, what = broken, "the standby junction"
             if holder:
                 # Already ON SCREEN and looping? Leave it exactly where it is.
                 # loadfile() RESTARTS a clip from frame 0, so re-asserting the
@@ -15105,21 +15295,38 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 return reel
         return None
 
-    def _build_clock_reel(self, face: tuple, start: float, end: float) -> Optional[dict]:
+    # The longest a closedown waits for its clock. Past that it does without.
+    _CLOCK_PATIENCE_SECS = 60.0
+
+    def _build_clock_reel(self, face: tuple, start: float, end: float,
+                          patience: Optional[float] = None) -> Optional[dict]:
         """Build (blocking) a reel of `face` covering `start`..`end` (epoch),
-        sharing one already being built for the same span."""
+        sharing one already being built for the same span. None if it took longer than
+        `patience`, or the channel was left: TVS waited seven minutes behind the clock
+        of a channel passed on the way (2 January 2027)."""
         from playout import clock_reel
         lock = self.__dict__.setdefault("_clock_reel_lock", threading.Lock())
-        with lock:
+        gen, until = getattr(self, "_channel_gen", 0), time.monotonic() + (patience or 1e9)
+
+        def wanted() -> bool:
+            return getattr(self, "_channel_gen", 0) == gen and time.monotonic() < until
+        while not lock.acquire(timeout=0.5):
+            if not wanted():
+                return None
+        try:
             found = self._clock_reel_for(face, start, end)
             if found:
                 return found
-            reel = clock_reel.build_reel(start, int(math.ceil(end - start)), *face)
+            if not wanted():
+                return None
+            reel = clock_reel.build_reel(start, int(math.ceil(end - start)), *face, wanted=wanted)
             if reel:
                 reels = [r for r in (getattr(self, "_clock_reels", None) or [])
                          if os.path.exists(r.get("path") or "")]
                 self._clock_reels = (reels + [reel])[-3:]
             return reel
+        finally:
+            lock.release()
 
     def _clock_vo(self, title: Optional[str], boundary: Optional[float],
                   synth: bool) -> Optional[dict]:
@@ -15159,7 +15366,8 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                          card: bool = False) -> Optional[str]:
         """The clip for a junction clock step: an EDL into a reel covering its
         airtime, so it starts ticking at the right second with nothing built on
-        air. None to fall back to the old one-off build (a long hold)."""
+        air. None to fall back to the old one-off build (a long hold); "" to go
+        on without the clock."""
         from playout import clock_reel
         hold = self._clock_step_hold(step, card)
         # A spoken line is mixed into the clip's own audio afterwards
@@ -15214,7 +15422,13 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             end = max(end, start + hold + late)
             logger.info("Junction clock: no reel built ahead for %s — building one now",
                         time.strftime("%H:%M:%S", time.localtime(airs)))
-            reel = self._build_clock_reel(face, start, end)
+            if getattr(self._junction_build_local, "signing_off", False):
+                reel = self._build_clock_reel(face, start, end, patience=self._CLOCK_PATIENCE_SECS)
+                if reel is None or time.time() > reel["t0"] + reel["secs"]:
+                    logger.warning("Closedown: its clock could not be made in time, so it goes on without")
+                    return ""
+            else:
+                reel = self._build_clock_reel(face, start, end)
             if reel is None:
                 return None
         voice = clock_reel.voice_track(vo["audio"], self._VO_LEAD_SECONDS, hold) if vo else None
@@ -15279,7 +15493,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 self._clock_vo(title, boundary, synth=True)
             if need_reel:
                 self._build_clock_reel(face, start, end)
-        threading.Thread(target=_work, daemon=True, name="clock-reel-prime").start()
+        self._prime_thread(_work, "clock-reel-prime")
 
     # A last programme that overruns still finds its goodnight clock made.
     _CLOSEDOWN_CLOCK_LATE_SECS = 150.0
@@ -15696,8 +15910,9 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         # Closedown (loop): the sign-off once, its last step held to the open.
         # One that was already on at midnight has said goodnight.
         if loop and getattr(self, "_closedown_carried", False):
-            pages = next((i for i, s in enumerate(steps) if s.get("type") == "teletext"), None)
-            steps = steps[pages:] if pages is not None else steps
+            pages = next((i for i, s in enumerate(steps) if s.get("type") == "teletext"), 0)
+            left = self._sign_off_left(steps)
+            steps = left if len(left) <= len(steps) - pages else steps[pages:]
         elif loop:
             steps = self._sign_off_left(steps)
         if loop:
@@ -15719,15 +15934,19 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
     def _sign_off_left(self, steps: List[dict]) -> List[dict]:
         """The closedown's steps still to come. Somebody tuning in gets what would be
         on by now: the whole goodnight began again each time the channel was come
-        back to, from teletext or another channel (Whizzbang, 31 December 2026)."""
+        back to, from teletext or another channel (Whizzbang, 31 December 2026).
+        After midnight one from the evening before is counted from then: its two hours of
+        teletext began again all night (Channel 4, 2 January 2027)."""
         slot, now = self._closedown_slot or {}, time.time()
-        number, today = getattr(self, "_channel_number", 0), datetime.now().date()
-        key = (today, slot.get("time"))
-        if not self._joined_late:
+        carried = bool(slot.get("carried") or getattr(self, "_closedown_carried", False))
+        number, night = getattr(self, "_channel_number", 0), datetime.now().date() - timedelta(days=carried)
+        listed = slot.get("began") or slot.get("time")
+        key = (night, listed)
+        if not self._joined_late and not carried:
             self._signed_off = {**self._signed_off, number: (*key, now)}
             return steps
         seen = self._signed_off.get(number)
-        gone = now - seen[2] if seen and seen[:2] == key else _now_secs() - _slot_secs(slot)
+        gone = now - seen[2] if seen and seen[:2] == key else _now_secs() + 86400 * carried - _slot_secs({"time": listed})
         for i, step in enumerate(steps):
             if i == len(steps) - 1:
                 break
@@ -15760,6 +15979,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         import queue
         made: "queue.Queue" = queue.Queue()
         self._sign_off_aired = True
+        aired = 0
         # 24:00 is a time the clock never shows: past it the next day's listing
         # carries the closedown on (_running_order).
         ends = time.monotonic() + max(0, boundary - _now_secs())
@@ -15768,12 +15988,13 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             self._junction_build_local.signing_off = True
             plays_until = time.time()
             try:
-                for step in steps:
+                for i, step in enumerate(steps):
+                    final = i == len(steps) - 1
                     if self._stop.is_set() or self._hold_files is not None:
                         return
                     if step.get("type") == "teletext":
                         self._warm_teletext(step)
-                        made.put([(None, step.get("hold"), step)])
+                        made.put(([(None, step.get("hold"), step)], final))
                     else:
                         # A clock is made for when its turn comes, not for the
                         # end of the night.
@@ -15783,7 +16004,7 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                         for f, hold, _step in parts:
                             timed = isinstance(hold, (int, float)) and not isinstance(hold, bool) and hold > 0
                             plays_until += hold if timed else duration_cache.get_duration(str(f)) or 0.0
-                        made.put(parts)
+                        made.put((parts, final))
                     self._fill_rendering_since = time.time()
             except Exception:  # noqa: BLE001
                 logger.exception("Closedown build failed")
@@ -15792,28 +16013,29 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                 made.put(None)
 
         def next_parts() -> Any:
-            """The next step's parts; None when there are no more, or the screen
-            has been taken over."""
+            """The next step's parts, and if it is the last step; None when there are
+            no more, or the screen has been taken over."""
             while not self._stop.is_set() and self._hold_files is None:
                 try:
                     return made.get(timeout=0.3)
                 except queue.Empty:
-                    if self.mpv.get("path") is None:
+                    if self.mpv.get("path") is None or self._better_holder(moment, aired):
                         self._ensure_junction_holder(moment)
             return None
 
         threading.Thread(target=build, daemon=True, name="closedown-build").start()
         began = time.time()
-        waiting: List[tuple] = []       # one part is kept back: the last is held
-        aired = 0
+        waiting: List[tuple] = []       # of the last step one part is kept back: it is held
+        shown: Optional[tuple] = None
         while True:
-            parts = next_parts()
+            got = next_parts()
             if self._stop.is_set() or self._hold_files is not None:
                 return
-            if parts is None:
+            if got is None:
                 break
+            parts, final = got
             waiting += parts
-            while len(waiting) > 1:
+            while len(waiting) > (1 if final else 0):
                 if time.monotonic() >= ends:
                     return
                 if not aired:
@@ -15821,8 +16043,11 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
                                 moment, name, time.time() - began)
                     self._clear_hold_playback_state()
                 aired += 1
-                if not self._play_sign_off_part(*waiting.pop(0), boundary, moment):
+                shown = waiting.pop(0)
+                if not self._play_sign_off_part(*shown, boundary, moment):
                     return
+        if not waiting and shown:       # the last could not be made: what was on stays
+            waiting = [shown]
         if not waiting:
             logger.warning("Junction sequence '%s' for %s produced nothing playable", name, moment)
             self._sign_off_aired = bool(aired)
@@ -16420,15 +16645,15 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
         specs = self._live_teletext_specs(step, cfg)
         if not specs:
             return False
-        # _pick_from_source, not get_random_from_source: the music under the text
-        # service is this CHANNEL's music. The raw scanner call draws from the whole
-        # box and would put the other station's backing track under this one's pages.
-        tpath = teletext_config.music(cfg, self._pick_from_source if self._scanner is not None else lambda _s: None)
+        # This CHANNEL's music: see _night_music.
+        tpath = teletext_config.music(cfg, self._night_track if self._scanner is not None else lambda _s: None)
         quiet = not tpath or not self._safe_exists(tpath)
         if quiet:
             # A channel with no music of its own: the pages need something playing
             # under them, so it is silence. Clips of them held the "one moment" card
             # for a quarter of an hour, and took the memory the station needed.
+            if cfg.get("music_source") not in (None, "", teletext_config.NO_MUSIC):
+                logger.warning("Live teletext: nothing to play in %r, so the pages are silent", cfg["music_source"])
             tpath = _silence()
             if not tpath:
                 return False
@@ -16545,11 +16770,23 @@ class DirectPlayout(CatchupMixin, OpeningMixin, HandoverMixin):
             # programme, and it would play as sound over a black screen.
             self.mpv.command("set_property", "vid", "auto")
 
+    def _night_music(self, source: str) -> List[str]:
+        """The tracks for under the pages from the folder that was chosen for them. Those the
+        channel draws from anyway, if it draws from that folder; if not, all of them: it was
+        chosen for this, by name. Whizzbang had "background music" chosen and not ticked among
+        its sources, and was silent without a word (2 January 2027)."""
+        found = [i["path"] for i in self._scanner.get_eligible(source) or [] if i.get("path")]
+        return [p for p in found if self._channel_allows(p)] or found
+
+    def _night_track(self, source: str) -> Optional[dict]:
+        self._ensure_deps()
+        found = self._night_music(source)
+        return {"path": random.choice(found)} if found else None
+
     def _other_tracks(self, source: str, first: str) -> List[str]:
-        """The source's other tracks this channel may use, in a new order."""
+        """The other tracks for under the pages, in a new order."""
         try:
-            found = {i["path"] for i in self._scanner.get_eligible(source) or []
-                     if i.get("path") and self._channel_allows(i["path"])}
+            found = set(self._night_music(source))
             rest = sorted(p for p in found - {first} if self._safe_exists(p))
             random.shuffle(rest)
             return rest[:100]

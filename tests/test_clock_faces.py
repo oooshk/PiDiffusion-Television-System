@@ -36,9 +36,11 @@ class Faces(unittest.TestCase):
         self.assertEqual(draw([{**CLOCK, "show_seconds": False}]).tobytes(), draw([CLOCK]).tobytes())
 
     def test_the_editor_offers_every_face(self):
-        page = Path("templates/schedule_editor.html").read_text()
+        import app
+        page = app.app.test_client().get("/").get_data(as_text=True)
         block = page[page.index('id="prEditFace"'):]
-        self.assertEqual(re.findall(r'value="(\w+)"', block[:block.index("</select>")]), list(clock_faces.FACES))
+        self.assertEqual(re.findall(r'<option value="(\w+)">([^<]+)<', block[:block.index("</select>")]),
+                         [(k, f.label) for k, f in clock_faces.FACES.items()])
 
 
 class Gap(unittest.TestCase):

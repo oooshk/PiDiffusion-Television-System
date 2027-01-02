@@ -17,6 +17,10 @@ The list is saved to config/download_queue.json whenever it changes, and
 resume() picks it up again at start-up, so a restart or a power cut costs at
 most the video in hand its last few seconds: yt-dlp carries on from its partial
 file. Until resume() has been called (tests, scripts) nothing is saved.
+
+When YouTube refuses this connection (too many requests), the job in hand goes
+back to waiting and everything from YouTube is left alone for some hours, longer
+each time it says no again. Nothing is marked as failed, and other sites carry on.
 """
 
 from __future__ import annotations
@@ -55,6 +59,11 @@ _resume_at = 0.0                          # time.monotonic() when resumed jobs m
 # was found, or scheduled (31 December 2026).
 on_arrival: Optional[Callable[[str], None]] = None
 
+# YouTube has refused: {"since", "until" (time.time()), "times"}. It stays after
+# "until" has passed, until a video comes, so that a second refusal waits longer.
+_hold: Optional[Dict[str, Any]] = None
+_HOLD_HOURS = (3, 6, 12, 24)
+
 _ACTIVE = ("queued", "running")
 _FINISHED = ("done", "error", "cancelled")
 
@@ -68,7 +77,7 @@ def _save() -> None:
     with _save_lock:
         with _lock:
             text = json.dumps({"jobs": [{k: v for k, v in j.items() if k != "progress"}
-                                        for j in _jobs]}, indent=1)
+                                        for j in _jobs], "hold": _hold}, indent=1)
         tmp = _store.with_name(_store.name + ".tmp")
         try:
             with open(tmp, "w", encoding="utf-8") as f:
@@ -122,10 +131,13 @@ def resume(store: Path = STORE) -> int:
     """Pick up the list as it was when the station last stopped, and save it from
     here on. Returns how many jobs will carry on. A file that can't be read is
     put to one side, never written over."""
-    global _store, _resume_at, _ids
+    global _store, _resume_at, _ids, _hold
     back = []
+    hold = None
     try:
-        for job in json.loads(store.read_text(encoding="utf-8"))["jobs"]:
+        saved = json.loads(store.read_text(encoding="utf-8"))
+        hold = _restored_hold(saved.get("hold")) if isinstance(saved, dict) else None
+        for job in saved["jobs"]:
             try:
                 back.append(_restored(job))
             except (KeyError, TypeError, ValueError, AttributeError):
@@ -151,6 +163,7 @@ def resume(store: Path = STORE) -> int:
         _ids = itertools.count(max([j["id"] for j in back + _jobs], default=0) + 1)
         _jobs[:0] = back
         _store = store
+        _hold = hold
         _resume_at = time.monotonic() + RESUME_AFTER_SECS
         _trim_history_locked()
         if waiting:
@@ -159,6 +172,53 @@ def resume(store: Path = STORE) -> int:
     if waiting:
         logger.info("Download queue: %d job(s) carry on in %d seconds", waiting, RESUME_AFTER_SECS)
     return waiting
+
+
+def _restored_hold(saved: Any) -> Optional[Dict[str, Any]]:
+    """A saved refusal, or None if it makes no sense. A clock that has been put
+    right since must not leave it waiting for years."""
+    try:
+        return {"since": float(saved["since"]), "times": max(1, int(saved["times"])),
+                "until": min(float(saved["until"]), time.time() + _HOLD_HOURS[-1] * 3600)}
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _of_youtube(job: Dict[str, Any]) -> bool:
+    from youtube_download import is_youtube
+    return any(is_youtube(u) for u in (job["urls"] if job["kind"] == "urls" else [job["url"]]))
+
+
+def _holding_locked() -> bool:
+    return bool(_hold and time.time() < _hold["until"])
+
+
+def hold() -> Optional[Dict[str, Any]]:
+    """{"since", "until", "times"} while YouTube is being left alone, or None."""
+    with _lock:
+        return dict(_hold) if _holding_locked() else None
+
+
+def go_now() -> bool:
+    """Somebody wants to try YouTube again without waiting. False if nothing was
+    being held. Should it refuse again, the next wait is the longer one."""
+    with _lock:
+        was = _holding_locked()
+        if was:
+            _hold["until"] = time.time()
+    if was:
+        _save()
+    return was
+
+
+def _refused_locked() -> None:
+    """YouTube said no: leave it alone, for longer than the last time."""
+    global _hold
+    now = time.time()
+    times = (_hold["times"] if _hold else 0) + 1
+    hours = _HOLD_HOURS[min(times, len(_HOLD_HOURS)) - 1]
+    _hold = {"since": _hold["since"] if _hold else now, "until": now + hours * 3600, "times": times}
+    logger.warning("YouTube is refusing this connection: leaving it alone for %d hours", hours)
 
 
 def _folder_is_there(dest: str) -> bool:
@@ -178,6 +238,7 @@ def _folder_is_there(dest: str) -> bool:
 def _public(job: Dict[str, Any]) -> Dict[str, Any]:
     """A job as the API returns it — everything except the internal flags."""
     out = {k: v for k, v in job.items() if k not in ("cancel", "resumed")}
+    out["held"] = job["status"] == "queued" and _holding_locked() and _of_youtube(job)
     if "items" in out:
         out["items"] = [dict(it) for it in out["items"]]
     return out
@@ -401,7 +462,10 @@ def _ensure_worker_locked() -> None:
 
 def _may_start(job: Dict[str, Any]) -> bool:
     """One picked up from before a restart waits for the station to settle and
-    for its disk; one just asked for goes straight away."""
+    for its disk; one just asked for goes straight away, unless it is from
+    YouTube and that is being left alone."""
+    if hold() and _of_youtube(job):
+        return False
     return not job.get("resumed") or (
         time.monotonic() >= _resume_at and _folder_is_there(job["dest"]))
 
@@ -420,6 +484,7 @@ def _arrived(job: Dict[str, Any], got: Any = 0) -> None:
 def _run_worker() -> None:
     """Take jobs in order until the queue empties, then exit — a fresh worker is
     started by the next enqueue(), so an idle system isn't holding a thread."""
+    global _hold
     import youtube_download
 
     # Downloading is never more urgent than the picture on air. os.nice() is
@@ -469,7 +534,10 @@ def _run_worker() -> None:
                     should_cancel=should_cancel)
             else:
                 def on_item(i, status, title=None, error=None, files=None, _j=job, _todo=todo):
+                    global _hold
                     with _lock:
+                        if status == "done" and files and youtube_download.is_youtube(_j["items"][_todo[i]]["url"]):
+                            _hold = None
                         it = _j["items"][_todo[i]]
                         it["status"] = status
                         if title:
@@ -487,6 +555,15 @@ def _run_worker() -> None:
                 summary = youtube_download.download_urls(
                     [job["urls"][i] for i in todo], progress=on_progress, dest_dir=job["dest"],
                     should_cancel=should_cancel, on_item=on_item, should_skip=should_skip)
+        except youtube_download.Refused as e:
+            _arrived(job, e.arrived or sum(it["status"] == "done" for it in job.get("items") or []) - before)
+            with _lock:
+                if e.arrived or sum(it["status"] == "done" for it in job.get("items") or []) > before:
+                    _hold = None                 # it had been answering: this is a new refusal
+                _refused_locked()
+                job.update(_restored(job))       # back to waiting, as after a restart
+            _save()
+            continue
         except Exception as e:  # noqa: BLE001
             cancelled = _is_cancellation(e)
             _arrived(job, sum(it["status"] == "done" for it in job.get("items") or []) - before)
@@ -509,6 +586,8 @@ def _run_worker() -> None:
         with _lock:
             # A cancel that landed in the gap between the last progress callback
             # and the return still counts as cancelled, not done.
+            if (summary or {}).get("downloaded") and job["kind"] == "url" and _of_youtube(job):
+                _hold = None
             cancelled = bool(job["cancel"])
             errs = (summary or {}).get("errors") or []
             # Nothing arrived and yt-dlp said why: that is a failure, not a

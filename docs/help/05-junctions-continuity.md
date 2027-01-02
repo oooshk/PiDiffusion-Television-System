@@ -23,7 +23,8 @@ short of time to prepare: longer programmes and fewer very short slots help.
 ## Sequences
 
 **Presentation › Junctions** lists what plays between programmes, grouped by when:
-the start of the day, between programmes, in the middle of one, and at closedown.
+the start of the day, between programmes, in the middle of one, at closedown, and when
+the channel has nothing to show.
 Each item is a *sequence*: a list of steps.
 
 Press **Edit** to change one, **▶ Play** to see it on the television now, or **Copy**
@@ -50,7 +51,7 @@ Each step can have a length, and says what the announcer does: nothing, the stat
 own line, or one you write. Tick **Only if there is room** for a step to
 leave out when time is short.
 
-**🕘 When it plays.** Tick any of the four times of day. One at the **start of the day**
+**🕘 When it plays.** Tick any of the times of day. One at the **start of the day**
 replaces the built-in caption and clock.
 
 You can limit it to certain days, hours, or programmes with a tag or a word in the
@@ -64,6 +65,30 @@ window without saving asks first.
 
 If you move or delete a file that a step uses, that step produces nothing, so check
 your sequences after tidying the library.
+
+### Standby or breakdown
+
+What a channel shows when it has nothing to show: a news channel whose news is not ready,
+an [Internet TV](10-channels-output.md) feed that has stopped, a channel with nothing
+scheduled, or a wait between programmes of more than ten seconds.
+
+**⏳ Make me a standby to start from**, on the Junctions page, makes a card with the
+channel's logo and a countdown, and the sequence that shows it. Change either as you like,
+or make your own: a sequence with **Standby or breakdown** ticked under *When it plays*, or
+only a card in the Producer with that purpose ticked.
+
+- It goes round until there is something to show.
+- **The announcer says, now and then** takes up to six lines, said in turn, with the
+  minutes between them.
+- **+ Countdown** in the Producer counts to when the channel will be back. It says
+  something else, *SHORTLY* unless you change it, when nobody can know: when a feed has
+  stopped, for instance. A clock on the card shows the right time.
+- It can have cards, idents, a test card and short films in it. It can't have an advert
+  break, teletext or the station clock, because it is made ahead as one film.
+
+The station makes it in the background, a few minutes after you save it, and again
+whenever you change it. Until then, and on a channel with none, the plain card is shown,
+or a news channel's own. **▶ Play** puts it on the television now.
 
 ## The announcer
 
@@ -170,7 +195,7 @@ at nine o'clock…" over clips from the programmes, ending on the line-up.
 
 | Setting | What it does |
 |---|---|
-| **Look** | A style of the time, or a mixture |
+| **Look** | Plain cards, an animated look, one you designed, or a mixture |
 | **Voice** | For trailers only. Otherwise whoever is on the rota |
 | **How many each evening**, and **programmes in each** | Trailers are at least an hour apart, so a quiet evening may have fewer |
 | **Longest length** and **shown between** | How long, and which hours |
@@ -182,6 +207,22 @@ the missing ones now**.
 
 Saving also changes the days already built. Having fewer always works at once; a
 break with no room for a new one keeps its adverts until that day is built again.
+
+### Designing an animated one
+
+**Presentation › Producer › Animated trailers** makes a look of your own: the opening with
+your logo, the change from one programme to the next, the captions and the line-up.
+
+1. Press **+ New animated trailer** and pick one of the six to start from.
+2. Choose how the picture changes, how the logo arrives, the background, the four colours,
+   the lettering and the headline word. The background can be a picture of your own.
+3. The four pictures at the top follow what you choose. **Watch it move** makes a short
+   film of it, without sound: a few seconds on a PC, up to a minute or two on a Raspberry Pi.
+4. **Save**, then press **Use it**.
+
+It uses the channel's logo unless you send another. Each channel keeps its own, up to 20.
+Change one and the trailers made with it are made again overnight. One in use can't be
+deleted until the trailers have another look. They are also offered for **Mix them up**.
 
 ---
 

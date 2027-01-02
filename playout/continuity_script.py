@@ -307,6 +307,21 @@ def closedown_line(next_title: Optional[str] = None, next_time: Optional[str] = 
     return _brand(random.choice(_CLOSEDOWN_GENERIC))
 
 
+# One station handing its channel number to another (playout/handover.py), which then
+# says itself what it begins with.
+_HANDOVER = [
+    "Goodbye from Example Television. Coming up next, {next}.",
+    "That's all from Example Television for now. Coming up next, it's {next}.",
+    "From all of us at Example Television, goodbye. Next on this channel, {next}.",
+    "Time for us to go. Goodbye from Example Television, and coming up next, {next}.",
+]
+
+
+def handover_line(next_station: str) -> str:
+    """The last words of a station before another takes the number over."""
+    return _brand(random.choice(_HANDOVER)).format(next=next_station) if next_station else ""
+
+
 # ---------------------------------------------------------------------------
 # "Coming up later this evening..." — a round-up of several programmes still
 # to come, read out over the evening promo card (schedule_builder.

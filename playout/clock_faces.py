@@ -3,7 +3,7 @@
 A face is a dial, drawn once and kept, and hands, drawn for each second. Both are
 drawn three times over size and brought down, so that edges are smooth. Choose
 one in the Producer: the clock's "Face". Adding one: a function that draws its
-dial, and a line in FACES.
+dial, and a line in FACES, or in those of playout/clock_faces_own.py, which need not be there.
 """
 from __future__ import annotations
 
@@ -43,12 +43,6 @@ def _marks(d, c, r, ink, inner, outer, width, every=6, skip=0) -> None:
 
 def _regional(d, c, r, ink) -> None:
     _draw_ticks(d, c, c, r, fill=ink)
-
-
-def _tvs(d, c, r, ink) -> None:
-    """As on the air from TVS, 1982 to 1992: the four quarters alike."""
-    for deg in range(0, 360, 30):
-        d.polygon(_bar_polygon(c, c, deg, r * 0.63, r * 0.84, r * (0.105 if deg % 90 == 0 else 0.06)), fill=ink)
 
 
 def _double(d, c, r, ink) -> None:
@@ -121,22 +115,6 @@ def _red_hands(ink_for: Optional[RGB] = None, disc: bool = False) -> Callable:
     return hands
 
 
-def _four(d, c, r, ink) -> None:
-    """Channel 4's own, 1982 on: thin marks, the upright ones a little longer."""
-    for deg in range(0, 360, 30):
-        d.polygon(_bar_polygon(c, c, deg, r * (0.72 if deg % 180 == 0 else 0.76), r * 0.94, r * 0.040), fill=ink)
-
-
-def _four_hands(d, c, r, ink, dt, secs) -> None:
-    """Square ended, each a colour of the 4, and each running on past the middle."""
-    minute = dt.minute + dt.second / 60
-    for deg, out, wide, colour in ((dt.hour % 12 * 30 + minute * 0.5, 0.56, 0.075, (40, 110, 235)),
-                                   (minute * 6, 0.92, 0.060, (226, 32, 32)),
-                                   (dt.second * 6, 0.92, 0.036, (240, 226, 60))):
-        if colour[2] != 60 or secs:
-            d.polygon(_bar_polygon(c, c, deg, -r * 0.22, r * out, r * wide), fill=colour)
-
-
 def _digital(d, c, r, ink, dt, secs) -> None:
     text = dt.strftime("%H:%M:%S" if secs else "%H:%M")
     f = _font(("fonts/ShareTechMono-Regular.ttf",) + _SANS, r * (0.44 if secs else 0.70))
@@ -152,16 +130,19 @@ class Face(NamedTuple):
 DEFAULT = "regional"
 FACES: Dict[str, Face] = {
     "regional": Face("ITV regional (long bar at 12)", _regional),
-    "tvs": Face("TVS (bold bars at the quarters)", _tvs),
     "double": Face("Double bars at the quarters", _double),
     "minutes": Face("Fine minute marks, red second hand", _minutes, _red_hands()),
     "numbers": Face("Numbers 1 to 12", _numbers, _red_hands()),
     "roman": Face("Roman numerals", _roman),
     "dots": Face("Dots", _dots),
     "station": Face("Railway station (white dial)", _station, _red_hands((18, 18, 20), disc=True)),
-    "four": Face("Channel 4, 1982 (coloured hands)", _four, _four_hands),
     "digital": Face("Digital", None, _digital),
 }
+try:            # faces of somebody's own, in a file the public copy has not got
+    from .clock_faces_own import FACES as _OWN
+    FACES.update({k: Face(*v) for k, v in _OWN.items()})
+except ImportError:
+    pass
 
 
 @lru_cache(maxsize=16)

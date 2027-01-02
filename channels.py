@@ -926,7 +926,8 @@ def config_write_path(filename: str, number: Optional[int] = None) -> Path:
 #
 # Of these, what is true of ONE channel only. A channel without the file has none,
 # where falling back would turn every channel grey because the first one is.
-NOT_SHARED = frozenset({"picture_look.json", "channel_theme.json", "wish_list.json", "news_config.json", "gap_fill.json"})
+NOT_SHARED = frozenset({"picture_look.json", "channel_theme.json", "wish_list.json", "news_config.json", "gap_fill.json",
+                        "trailer_looks.json", "scrambler.json"})
 SPLITTABLE = [
     ("schedule.json", "Schedule"),
     ("graphics_config.json", "Branding & graphics"),
@@ -941,9 +942,11 @@ SPLITTABLE = [
     ("seasons.json", "Seasons"),
     ("auto_generate_config.json", "Auto-generate"),
     ("picture_look.json", "Picture look"),
+    ("scrambler.json", "Scrambled channel"),
     ("channel_theme.json", "Theme"),
     ("wish_list.json", "Wish list"),
     ("gap_fill.json", "What it fills with"),
+    ("trailer_looks.json", "Animated trailers"),
 ]
 
 

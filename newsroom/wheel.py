@@ -191,7 +191,7 @@ def _times_shown(number: int, ed: Dict[str, Any], at: datetime, now: datetime) -
 def edition_for(number: int, at: datetime, now: datetime, have: List[Dict[str, Any]], cfg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """What the bulletin at `at` shows: the half hour made for it; or the latest there is, as
     often as the settings let one be repeated to whoever is watching. None for the cards."""
-    late = cfg["late"]
+    late, have = cfg["late"], [e for e in have if not e.get("cleared")]
     past = [e for e in have if e["at"] <= studio.stem(max(at, now) + timedelta(minutes=2))] or have
     ed = next((e for e in have if e["at"] == studio.stem(at)), None)
     if ed or not past:

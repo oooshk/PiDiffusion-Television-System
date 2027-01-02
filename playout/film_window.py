@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -141,17 +142,48 @@ def command(card: str, film: str, crop: Optional[str], secs: float,
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", out]
 
 
-def ensure(film: str) -> Optional[str]:
-    """The film in its window, ready to play; None if it could not be made."""
+_making = threading.Lock()
+
+
+def _file(film: str, template: Dict[str, Any]) -> Path:
+    """Where it is kept: another place for another film, design, name or logo."""
+    import producer
+    st = Path(film).stat()
+    sig = json.dumps([film, st.st_size, int(st.st_mtime), producer._station_name(), template.get("background"),
+                      template.get("elements"), producer._logo_cache_key(template)],
+                     sort_keys=True, default=str)
+    return (CACHE_DIR / f"{hashlib.md5(sig.encode()).hexdigest()}.mp4").resolve()
+
+
+def ready(film: str) -> Optional[str]:
+    """The film in its window if that is made already. What is on air never waits for it:
+    a changed logo had it made again behind minutes of blank screen (2 January 2027)."""
+    try:
+        out = _file(film, _template())
+        return str(out) if out.exists() else None
+    except Exception:  # noqa: BLE001
+        logger.debug("Film window: could not look for %s", film, exc_info=True)
+        return None
+
+
+def ensure(film: str, spare: bool = False) -> Optional[str]:
+    """The film in its window, ready to play; None if it could not be made.
+    `spare`: with the time the picture can spare, standing still while it cannot."""
+    with _making:
+        return _make(film, _run_spare if spare else _run)
+
+
+def _run_spare(cmd: List[str], timeout: float) -> subprocess.CompletedProcess:
+    import picture_guard
+    return picture_guard.run(["nice", "-n", "19"] + cmd, timeout, "the closedown film")
+
+
+def _make(film: str, run: Any) -> Optional[str]:
     import producer
     from PIL import Image
     try:
         template = _template()
-        st = Path(film).stat()
-        sig = json.dumps([film, st.st_size, int(st.st_mtime), producer._station_name(), template.get("background"),
-                          template.get("elements"), producer._logo_cache_key(template)],
-                         sort_keys=True, default=str)
-        out = (CACHE_DIR / f"{hashlib.md5(sig.encode()).hexdigest()}.mp4").resolve()
+        out = _file(film, template)
         if out.exists():
             return str(out)
         secs, sound = _seconds(film)
@@ -166,13 +198,13 @@ def ensure(film: str) -> Optional[str]:
         if not window:
             logger.warning("Film window: the design has no picture set to 'Film', so the film is shown as it is")
             return None
-        seen = _run(["ffmpeg", "-hide_banner", "-nostdin", "-threads", "2", "-i", film,
-                     "-vf", "fps=4,cropdetect=24:2:0,scale=320:-2,blackdetect=d=0.5:pix_th=0.12:pic_th=0.97",
-                     *(["-af", "silencedetect=n=-50dB:d=1"] if sound else ["-an"]),
-                     "-f", "null", "-"], 240)
+        seen = run(["ffmpeg", "-hide_banner", "-nostdin", "-threads", "2", "-i", film,
+                    "-vf", "fps=4,cropdetect=24:2:0,scale=320:-2,blackdetect=d=0.5:pix_th=0.12:pic_th=0.97",
+                    *(["-af", "silencedetect=n=-50dB:d=1"] if sound else ["-an"]),
+                    "-f", "null", "-"], 240)
         crop, ends = look(seen.stderr, secs, sound)
         part = out.with_suffix(".part.mp4")
-        r = _run(command(str(card), film, crop, ends, window, str(part), sound > 0), 600)
+        r = run(command(str(card), film, crop, ends, window, str(part), sound > 0), 600)
         if r.returncode != 0 or not part.exists():
             part.unlink(missing_ok=True)
             logger.warning("Film window: ffmpeg failed: %s", r.stderr.strip()[-300:])

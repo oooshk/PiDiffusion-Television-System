@@ -602,11 +602,17 @@ window.TeletextPanel = (() => {
           <div id="stNight"><ul class="tt-sections" id="stList"></ul><div class="path-row"><select id="stAdd" aria-label="Page to add">${can.map(p => opt(p.page, p.label)).join('')}</select><button type="button" class="btn btn-ghost" id="stPut">Add it</button></div></div>
           <div class="gen-form tt-gap">${field('Music under it', `<select id="stMusic">${c.default_music ? opt('', 'The usual teletext music', !c.music_source) + opt('-', 'None', c.music_source === '-') : opt('', 'None')}${(c.music_sources || []).map(s => opt(s, s, s === c.music_source)).join('')}</select>`)}
             ${field('Its loudness, in dB', `<input type="number" id="stLoud" min="-40" max="6" value="${c.music_volume_db ?? -6}">`)}</div>
+          <p class="hint" id="stMusicNote" role="status" hidden></p>
           <h3>Special page numbers</h3><div class="gen-form">
             ${field('Turns subtitles on and off <span class="hint-inline">(empty for none)</span>', `<input id="stSubs" inputmode="numeric" maxlength="3" value="${own(c.subtitles_page ?? '')}" placeholder="888 in Britain">`)}
             ${field('Goes round the headlines by itself', `<select id="stTour">${opt('auto', `Automatic${tour === 'auto' && c.carousel ? `: page ${c.carousel[0]}` : ''}`, tour === 'auto')}${opt('own', 'A page I choose', tour === 'own')}${opt('off', 'None', tour === 'off')}</select>`)}</div>
           <div class="tt-trio" id="stTourOwn">${field('Its page', `<input type="number" id="stTourPage" min="100" max="899" value="${tour === 'own' ? own(c.carousel_page) : 399}">`)}${field('First page it shows', `<input type="number" id="stTourA" min="100" max="899" value="${c.carousel_first_page ?? 301}">`)}${field('Last page it shows', `<input type="number" id="stTourB" min="100" max="899" value="${c.carousel_last_page ?? 349}">`)}</div>
           <div class="stack-row"><button type="button" class="btn btn-primary" id="stSave">Save settings</button></div>`;
+        // A folder the channel takes no programmes from can still be used here. Said, so that it is no surprise.
+        const only = () => ((c.music_not_ours || []).includes($('#stMusic').value) ? `“${$('#stMusic').value}” is not one of ${channelList.find(x => x.number === (editingChannel ?? currentChannel))?.name || 'this channel'}’s own folders. It will be used for this music and nothing else.` : '');
+        const note = () => { $('#stMusicNote').textContent = only(); $('#stMusicNote').hidden = !only(); };
+        $('#stMusic').addEventListener('change', note);
+        note();
         const draw = () => { $('#stNight').hidden = $('#stAuto').checked; $('#stTourOwn').hidden = $('#stTour').value !== 'own';
             $('#stList').innerHTML = order.map(([p, s], i) => `<li><div class="tt-line"><span>${esc(label(p, s))}</span><span class="tt-acts"><button type="button" class="btn btn-ghost btn-sm" data-nup="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button type="button" class="btn btn-ghost btn-sm" data-nout="${i}" aria-label="Take out">✕</button></span></div></li>`).join(''); };
         $('#stAuto').addEventListener('change', () => { if (!$('#stAuto').checked && !order.length) order = (night.usual || []).map(p => [p, 1]); draw(); });
@@ -619,7 +625,7 @@ window.TeletextPanel = (() => {
             if (subs && !/^[1-8]\d\d$/.test(subs)) { toast('The subtitles page is three digits, or empty', 'err'); return; }
             if (await send('/api/teletext/config', 'POST', { subpage_dwell_seconds: Math.min(120, Math.max(2, +$('#stHold').value || 10)), page_scan: $('#stScan').checked, night_pages: $('#stAuto').checked ? [] : order,
                 music_source: $('#stMusic').value, music_volume_db: Number.isFinite(parseFloat($('#stLoud').value)) ? parseFloat($('#stLoud').value) : -6, subtitles_page: subs, carousel_page: kind === 'auto' ? 'auto' : kind === 'own' ? $('#stTourPage').value : '',
-                ...(kind === 'own' ? { carousel_first_page: +$('#stTourA').value, carousel_last_page: +$('#stTourB').value } : {}) }, 'Settings saved') && pane === 'settings') go('settings');
+                ...(kind === 'own' ? { carousel_first_page: +$('#stTourA').value, carousel_last_page: +$('#stTourB').value } : {}) }, only() ? `Settings saved. ${only()}` : 'Settings saved') && pane === 'settings') go('settings');
         });
         draw();
     }

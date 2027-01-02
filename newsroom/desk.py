@@ -545,6 +545,36 @@ def plain(story: Dict[str, Any]) -> Dict[str, Any]:
     return {"head": short(title), "facts": [], "read": spoken(text if len(text.split()) >= 9 else f"{title}. {text}".strip()), "by": "feed"}
 
 
+def in_brief(story: Dict[str, Any]) -> List[str]:
+    """What is said with a page of news in brief: its headline, and then the summary. That
+    alone made no sense: "The blast, which appears to be accidental" (2 January 2027)."""
+    p, text = plain(story), story.get("text") or ""
+    if len(text.split()) < 9 or _gist(text) <= _gist(story["title"]):
+        return [p["read"]]                      # which begins with the headline
+    return [spoken((story.get("script") or p)["head"]), p["read"]]
+
+
+def light(story: Dict[str, Any], cfg: Dict[str, Any]) -> bool:
+    """One of the "and finally" stories: to be told, with pictures, and never in brief. (On a
+    sports channel that section is the other sports, which will do in brief.)"""
+    return story["section"] == FINALLY and looks.of(cfg) == looks.NEWS
+
+
+def to_film(order: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The order to make the reports in: the headlines', two lighter ones to end on, then one
+    from each section in turn. Section by section, the last ones had none for hours after
+    the news was cleared out, and were all in the news in brief (2 January 2027)."""
+    first = leads(order, cfg)
+    first += [s for s in order if s["section"] == FINALLY and s not in first][:2]
+    nth: Dict[str, int] = {}
+    turns = []
+    for s in order:
+        if s not in first:
+            nth[s["section"]] = nth.get(s["section"], 0) + 1
+            turns.append((nth[s["section"]], s))
+    return first + [s for _, s in sorted(turns, key=lambda x: x[0])]
+
+
 def short(title: str, most: int = 84) -> str:
     """A headline that fits: cut at a comma, a dash or a colon if it must be."""
     t = re.sub(r"\s+[-|–]\s+(BBC|Sky|Reuters|AP|Guardian)\b.*$", "", _words(title, 200))

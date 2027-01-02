@@ -2575,6 +2575,7 @@ class TVScheduleGenerator:
 
     # -- a number shared with other stations (channel_share.py) ------------------
     _HANDOVER_IDENT = 25        # seconds: the next station's ident, with its announcer
+    _HANDOVER_FAREWELL = 13     # and this one's, saying goodbye and who is next
 
     def _away_anchors(self, day_name: str) -> List[Tuple[int, Dict[str, Any]]]:
         """While another station has the number: fixed rows this day is built round, so
@@ -2600,14 +2601,14 @@ class TVScheduleGenerator:
             return []
 
     def _handover_minutes(self, me: int, who: int, at: int) -> int:
-        """How long the change takes: this station's goodnight and the next one's ident."""
+        """How long the change takes: this station's goodbye and the next one's ident."""
         import channel_share
         import saved_sequences
         secs = float(self._HANDOVER_IDENT)
         if channel_share.says_goodbye(me, who):
             rules = self._advert_rules()
             steps = channel_share.goodbye(saved_sequences.sequence_for_moment("closedown", self._slot_datetime(at)))
-            secs += min(channel_share.GOODBYE_MOST,
+            secs += self._HANDOVER_FAREWELL + min(channel_share.GOODBYE_MOST,
                         sum(float(s.get("hold") or 0) or self._estimate_step_seconds(s, rules) for s in steps))
         return math.ceil(secs / 60)
 

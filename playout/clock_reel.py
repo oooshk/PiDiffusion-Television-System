@@ -31,13 +31,14 @@ import json
 import logging
 import math
 import os
+import signal
 import subprocess
 import sys
 import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -72,10 +73,12 @@ def face_key(channel: Optional[int], template_id: Optional[str], branded: bool,
 
 
 def build_reel(t0: float, seconds: int, channel: Optional[int], template_id: Optional[str],
-               branded: bool, show_seconds: bool) -> Optional[Dict]:
+               branded: bool, show_seconds: bool,
+               wanted: Optional[Callable[[], bool]] = None) -> Optional[Dict]:
     """Render a reel whose first frame shows wall-clock time `t0` (epoch,
     whole second) and which runs `seconds`. Blocks until done; call it from a
-    background thread. Returns the reel record, or None if the render failed."""
+    background thread. Returns the reel record, or None if the render failed,
+    or was stopped because `wanted` said so."""
     REEL_DIR.mkdir(parents=True, exist_ok=True)
     seconds = int(max(2, math.ceil(seconds)))
     t0 = float(int(t0))
@@ -86,8 +89,12 @@ def build_reel(t0: float, seconds: int, channel: Optional[int], template_id: Opt
     cmd = ["nice", "-n", "19", sys.executable, "-m", "playout.clock_reel", json.dumps(args)]
     started = time.time()
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True,
-                           timeout=60 + 4 * seconds, cwd=os.getcwd())
+        r = _run_while(cmd, 60 + 4 * seconds, wanted)
+        if r is None:
+            logger.info("Clock reel given up: it is no longer wanted")
+            for left in REEL_DIR.glob(out.name + "*"):
+                left.unlink(missing_ok=True)
+            return None
     except subprocess.TimeoutExpired:
         logger.warning("Clock reel render timed out (%ds of clock)", seconds)
         out.unlink(missing_ok=True)
@@ -107,6 +114,31 @@ def build_reel(t0: float, seconds: int, channel: Optional[int], template_id: Opt
                 time.strftime("%H:%M:%S", time.localtime(t0)),
                 template_id or ("branded" if branded else "generic"), time.time() - started)
     return record
+
+
+def _run_while(cmd: list, timeout: float, wanted) -> Optional[subprocess.CompletedProcess]:
+    """subprocess.run, but ended (None) as soon as `wanted()` is False."""
+    if wanted is None:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=os.getcwd())
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            cwd=os.getcwd(), start_new_session=True)
+    ends = time.monotonic() + timeout
+    try:
+        while wanted():
+            try:
+                out, err = proc.communicate(timeout=0.5)
+                return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() > ends:
+                    raise
+        return None
+    finally:
+        if proc.poll() is None:         # with the encoder it started
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.communicate()
 
 
 def saved_reels() -> list:

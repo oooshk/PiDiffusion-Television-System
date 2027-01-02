@@ -2,7 +2,8 @@
 
 Each goes with one of the ready-made brands (BRANDS, and Coast), and suits any logo.
 Looks of somebody's own may be added to them in playout/promo_looks_own.py, which the
-public copy never has: LOOKS, MOVES and CARDS as they are here.
+public copy never has: LOOKS, MOVES and CARDS as they are here. Those designed on the
+page are trailer_looks.py's, and belong to one channel: every() and about() have them too.
 
 A look has up to four moving parts, each a short film with its own cut-out:
   open  over the start of the first programme, whose sound is already heard
@@ -38,7 +39,7 @@ MIX = "mix"                     # not a look: a different one for each trailer
 # `opens`, so the change is made there; `clear` as before.
 # family: the looks that are mixed together unless the channel says which.
 LOOKS: Dict[str, Dict[str, Any]] = {
-    PLAIN: {"label": "Your own designs, from the Producer"},
+    PLAIN: {"label": "Plain: still cards, from the Producer"},
     "coast": {"family": "coast", "label": "Coast: gold and blue waves",
               "open": {"secs": 3.7, "clear": 3.6}, "wipe": {"secs": 1.7, "shut": 0.45, "opens": 1.07, "clear": 1.6},
               "end": {"secs": 1.6}},
@@ -453,10 +454,12 @@ for _b in BRANDS:
     _MOVES.update({(_b, "open"): partial(_open_brand, _b), (_b, "wipe"): partial(_wipe_brand, _b), (_b, "end"): partial(_end_brand, _b)})
     _CARDS[_b] = (partial(_caption_brand, _b), partial(_lineup_brand, _b))
 
-try:
-    from playout import promo_looks_own as _own
-except ImportError:
-    _own = None
+_own = None
+if __name__ != "__main__":          # run as a program, it is the other copy that draws
+    try:
+        from playout import promo_looks_own as _own
+    except ImportError:
+        pass
 if _own is not None:
     _all = {PLAIN: LOOKS[PLAIN], **_own.LOOKS, **LOOKS}
     LOOKS.clear()
@@ -465,21 +468,52 @@ if _own is not None:
     _CARDS.update(_own.CARDS)
 
 
+def every() -> Dict[str, Dict[str, Any]]:
+    """All the looks this channel can have: its own designs come after the plain one."""
+    import trailer_looks
+    own = {d["id"]: trailer_looks.about(d) for d in trailer_looks.designs()}
+    return {PLAIN: LOOKS[PLAIN], **own, **LOOKS} if own else LOOKS
+
+
+def about(look: str) -> Dict[str, Any]:
+    """One look's entry; {} if there is none."""
+    import trailer_looks
+    if look in LOOKS:
+        return LOOKS[look]
+    d = trailer_looks.get(look)
+    return trailer_looks.about(d) if d else {}
+
+
 def caption(look: str, title: str, when: str, out: Path) -> Path:
-    _CARDS[look][0](title, when).save(out)
+    design = about(look).get("design")
+    if design:
+        import trailer_looks
+        im = trailer_looks.caption(design, title, when)
+    else:
+        im = _CARDS[look][0](title, when)
+    im.save(out)
     return out
 
 
 def lineup(look: str, items: List[Tuple[str, str]], logo: str, ground: Path, words: Path) -> None:
     """The closing line-up in two: the ground, and the words that come up on it."""
-    a, b = _CARDS[look][1](items, logo, None)
+    design = about(look).get("design")
+    if design:
+        import trailer_looks
+        a, b = trailer_looks.lineup(design, items)
+    else:
+        a, b = _CARDS[look][1](items, logo, None)
     a.convert("RGB").save(ground)
     b.save(words)
 
 
 def _file(look: str, part: str, logo: str) -> Path:
+    mine = about(look)
     marks = [str(VERSION), look, part, WORD]
-    for p in (logo, *LOOKS[look].get("also", ())):
+    if mine.get("design"):
+        import trailer_looks
+        marks.append(trailer_looks.mark(mine["design"]))
+    for p in (logo, *mine.get("also", ())):
         try:
             st = Path(p).stat()
             marks.append(f"{p}:{int(st.st_mtime)}:{st.st_size}")
@@ -490,29 +524,29 @@ def _file(look: str, part: str, logo: str) -> Path:
 
 def family(look: str) -> List[str]:
     """The looks of the same channel as `look`: what is mixed unless it is told."""
-    mine = LOOKS.get(look, {}).get("family")
-    return [k for k, v in LOOKS.items() if v.get("family") == mine] if mine else []
+    mine = about(look).get("family")
+    return [k for k, v in every().items() if v.get("family") == mine] if mine else []
 
 
 def moves(look: str, logo: str, run: Callable[..., subprocess.CompletedProcess]) -> Dict[str, Dict[str, Any]]:
     """The look's moving parts, drawn if they are not there yet. `run` runs a
     command politely (promo_reels._run). RuntimeError if one cannot be made."""
-    out = {}
+    out, mine = {}, about(look)
     for part in ("open", "wipe", "end"):
-        about = LOOKS[look].get(part)
-        if not about:
+        timing = mine.get(part)
+        if not timing:
             continue
         f = _file(look, part, logo)
         if not f.exists():
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
             r = run([sys.executable, "-m", "playout.promo_looks",
-                     json.dumps({"look": look, "part": part, "logo": logo, "out": str(f)})], 600)
+                     json.dumps({"look": look, "part": part, "logo": logo, "out": str(f), "design": mine.get("design")})], 600)
             if r.returncode != 0 or not f.exists():
                 raise RuntimeError(f"the {part} of {look} could not be drawn: {(r.stderr or '')[-300:]}")
             for old in CACHE_DIR.glob(f"{look}_{part}_*.mp4"):
                 if old != f:
                     old.unlink(missing_ok=True)
-        out[part] = {**about, "path": str(f)}
+        out[part] = {**timing, "path": str(f)}
     return out
 
 
@@ -523,9 +557,14 @@ def merge(stream: str, label: str, at: float) -> str:
             f"[{label}c][{label}m]alphamerge,setpts=PTS-STARTPTS+{at:.3f}/TB[{label}]")
 
 
-def draw(look: str, part: str, logo: str, out: str) -> None:
+def draw(look: str, part: str, logo: str, out: str, design: Optional[Dict[str, Any]] = None) -> None:
     from PIL import Image
-    paint, n = _MOVES[(look, part)], round(LOOKS[look][part]["secs"] * FPS)
+    if design:                      # handed over: this process knows nothing of channels
+        import trailer_looks
+        paint, secs = partial(trailer_looks.part, design, part), trailer_looks.TIMES[part]["secs"]
+    else:
+        paint, secs = _MOVES[(look, part)], LOOKS[look][part]["secs"]
+    n = round(secs * FPS)
     tmp = Path(out).with_suffix(".part.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H * 2}",
                           "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",

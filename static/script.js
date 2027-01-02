@@ -6273,14 +6273,15 @@ let prFonts = [];
 let prPreviewTimer = null;
 let prFontsLoaded = false;
 
-const PR_ICON = { text: '📝', image: '🖼', logo: '🏷', rect: '▭', clock: '🕐' };
-const PR_TYPE_LABEL = { text: 'Text', image: 'Image zone', logo: 'Station logo', rect: 'Panel / shape', clock: 'Clock' };
+const PR_ICON = { text: '📝', image: '🖼', logo: '🏷', rect: '▭', clock: '🕐', countdown: '⏳' };
+const PR_TYPE_LABEL = { text: 'Text', image: 'Image zone', logo: 'Station logo', rect: 'Panel / shape', clock: 'Clock', countdown: 'Countdown' };
 
 const PR_SOURCE_LABEL = { poster: 'Auto: Programme poster', weather_map: 'Auto: Weather map',
                           station_logo: 'Auto: Station logo' };
 
 function prElementLabel(el) {
     if (el.type === 'text') return el.text || 'Text area';
+    if (el.type === 'countdown') return (el.text || '{count}').replace('{count}', '4:32').replace('{at}', '7.30');
     if (el.type === 'image') {
         if (el.source && el.source !== 'static') return PR_SOURCE_LABEL[el.source] || el.source;
         return el.image_path ? el.image_path.split('/').pop() : 'Image zone (empty)';
@@ -6303,6 +6304,8 @@ function prDefaultsFor(type) {
         fill_color: '#0a1420', opacity: 1, border_color: '#f0a830', border_width: 4, radius: 12 };
     if (type === 'clock') return { x_frac: 0.7 + cascade, y_frac: 0.6 + cascade,
         w_frac: 180 / PR_CANVAS_W, h_frac: 180 / PR_CANVAS_H, color: '#f5f0e1' };
+    if (type === 'countdown') return { x_frac: 0.3 + cascade, y_frac: 0.7 + cascade, w_frac: 0.4, h_frac: 0.16, text: '{count}', waiting: 'SHORTLY',
+        font_file: 'fonts/FiraSansCondensed-Bold.ttf', font_size: 72, color: '#f0a830', align: 'center', valign: 'middle' };
     return { x_frac: 0.4, y_frac: 0.4, w_frac: 0.2, h_frac: 0.2 };
 }
 
@@ -6348,9 +6351,10 @@ function selectPrElement(id) {
     if (!el) { editor.style.display = 'none'; renderPrCanvas(); renderPrElementList(); return; }
     editor.style.display = '';
     const show = (fieldId, on) => { document.getElementById(fieldId).style.display = on ? '' : 'none'; };
-    const isText = el.type === 'text', isImageLike = el.type === 'image' || el.type === 'logo', isRect = el.type === 'rect', isClock = el.type === 'clock';
+    const isCount = el.type === 'countdown', isText = el.type === 'text' || isCount, isImageLike = el.type === 'image' || el.type === 'logo', isRect = el.type === 'rect', isClock = el.type === 'clock';
     const isAutoSourced = el.type === 'image' && el.source && el.source !== 'static';
     show('prEditTextField', isText);
+    show('prEditWaitingField', isCount);
     show('prEditFontFamilyField', isText);
     show('prEditFontSizeField', isText);
     show('prEditColorField', isText || isClock);
@@ -6375,6 +6379,7 @@ function selectPrElement(id) {
 
     if (isText) {
         document.getElementById('prEditText').value = el.text || '';
+        document.getElementById('prEditWaiting').value = el.waiting ?? 'SHORTLY';
         document.getElementById('prEditFontFamily').value = el.font_file || 'fonts/Courier-Bold.ttf';
         document.getElementById('prEditFontSize').value = el.font_size || 42;
         document.getElementById('prEditColor').value = el.color || '#f5f0e1';
@@ -6413,8 +6418,9 @@ function selectPrElement(id) {
 function updateSelectedPrElement() {
     const el = prElements.find(e => e.id === prSelectedId);
     if (!el) return;
-    if (el.type === 'text') {
+    if (el.type === 'text' || el.type === 'countdown') {
         el.text = document.getElementById('prEditText').value;
+        if (el.type === 'countdown') el.waiting = document.getElementById('prEditWaiting').value;
         el.font_file = document.getElementById('prEditFontFamily').value;
         el.font_size = +document.getElementById('prEditFontSize').value;
         el.color = document.getElementById('prEditColor').value;
@@ -6584,7 +6590,7 @@ const PR_KIND_SHORT = {
     break_cap: 'break', promo: 'coming-up-next', weather: 'weather',
     weather_map: 'weather map', weather_5day: 'five-day', testcard: 'test card',
     startup: 'start-up', clock: 'clock', holder: 'holder', catchup: 'catch-up',
-    promo_strap: 'promo strap', promo_lineup: 'evening line-up', film_window: 'film in a window', startup_more: 'start-up card',
+    promo_strap: 'promo strap', promo_lineup: 'evening line-up', film_window: 'film in a window', startup_more: 'start-up card', standby: 'standby',
 };
 
 // Push the current prBackground object back into every background input and
@@ -7463,6 +7469,8 @@ function activateTab(name) {
         TeletextPanel.open();
     } else if (name === 'news') {
         NewsPanel.open();
+    } else if (name === 'internet') {
+        InternetTV.open();
     } else if (name === 'announcer') {
         LocalWriter.open();
     } else if (name === 'downloads') {
@@ -7505,7 +7513,7 @@ const HELP_DOC = {
     regulars: '04-schedule#days', coverage: '04-schedule#whats-covered',
     branding: '07-graphics-branding', producer: '07-graphics-branding#the-producer', junctions: '05-junctions-continuity',
     breaks: '06-adverts-breaks', trailers: '05-junctions-continuity#trailers', announcer: '05-junctions-continuity#the-announcer',
-    teletext: '08-teletext', news: '16-news-channel',
+    teletext: '08-teletext', news: '16-news-channel', internet: '10-channels-output#internet-tv',
     library: '02-media-library', media: '02-media-library#sources', enrichment: '02-media-library#processing',
     switchedoff: '02-media-library#switched-off', downloads: '03-downloads',
     channels: '10-channels-output', output: '10-channels-output#output', viewer: '11-viewers-remotes',
@@ -7527,7 +7535,7 @@ function showGroup(group, tabToActivate) {
     document.body.classList.toggle('station-wide-group', STATION_WIDE_GROUPS.has(group));
     document.querySelectorAll('#mainTabs .tab').forEach(t => { t.hidden = t.dataset.group !== group || !!t.dataset.off; });
     document.getElementById('groupDesc').textContent = (GROUP_META[group] || {}).desc || '';
-    const target = tabToActivate || document.querySelector(`#mainTabs .tab[data-group="${group}"]`)?.dataset.tab;
+    const target = tabToActivate || [...document.querySelectorAll(`#mainTabs .tab[data-group="${group}"]`)].find(t => !t.dataset.off)?.dataset.tab;
     if (target) activateTab(target);
 }
 
@@ -7549,6 +7557,23 @@ function showNewsTab() {
         x.querySelector('button')?.addEventListener('click', () => goToTab('news'));
     });
     if (!on && tab.classList.contains('active')) goToTab('schedule');
+}
+
+// A channel that shows a live feed (static/internet_tv.js) has a tab of its own in place of those for
+// programmes and for what goes round them. Branding stays, for its logo.
+function showInternetTab() {
+    const mine = document.querySelector('#mainTabs .tab[data-tab="internet"]');
+    if (!mine || !channelList.length) return;
+    const channel = channelList.find(c => c.number === editedChannel()), on = !!channel?.internet;
+    mine.textContent = (on && channel.name) || 'Internet TV';
+    const group = document.querySelector('.tab-group.active')?.dataset.group;
+    document.querySelectorAll('#mainTabs .tab[data-group="programming"], #mainTabs .tab[data-group="presentation"]').forEach(t => {
+        if (t.dataset.tab === 'news' || t.dataset.tab === 'branding') return;
+        t.dataset.off = on === (t === mine) ? '' : '1';
+        t.hidden = t.dataset.group !== group || !!t.dataset.off;
+    });
+    const now = document.querySelector('#mainTabs .tab.active');
+    if (now?.dataset.off) goToTab(!on ? 'schedule' : group === 'presentation' ? 'branding' : 'internet');
 }
 
 // Jump straight to a specific tab, switching groups first if needed — used
@@ -8085,6 +8110,7 @@ async function loadChannels() {
         channelList.length > 1 && edit !== currentChannel);
     renderChannelStrip();
     showNewsTab();
+    showInternetTab();
     if (document.querySelector('.panel[data-panel="channels"]')?.classList.contains('active')) renderChannelsPage();
     if (document.querySelector('.panel[data-panel="branding"]')?.classList.contains('active')) loadPacks();
     // CH+/CH- on the sidebar remote — only worth showing once there is more
@@ -8118,7 +8144,7 @@ function renderChannelMenu() {
     const rows = channelList.map(c => {
         const onAir = c.number === currentChannel;
         const being = c.number === edit;
-        const srcs = c.sources === null || c.sources === undefined
+        const srcs = c.internet ? 'Internet TV: a live feed' : c.sources === null || c.sources === undefined
             ? 'every source' : (c.sources.length ? c.sources.join(', ') : 'no sources yet');
         return `<div class="channel-row${being ? ' is-current' : ''}">
             <button type="button" class="channel-item" data-ch="${c.number}"
@@ -8449,7 +8475,7 @@ function editChannelModal(number) {
         const renderSplit = async () => {
             const r = await api(`/api/channels/config-status?number=${c.number}`);
             if (r.error || !r.config) return;
-            splitWrap.hidden = !!c.default;
+            splitWrap.hidden = !!c.default || !!c.internet;
             splitBox.innerHTML = r.config.map(s => `<div class="channel-split">
                 <span class="channel-name">${esc(s.label)}</span>
                 <span class="sub-tag ${s.own ? 'is-good' : ''}">${s.own ? 'its own' : 'inherited'}</span>
@@ -8474,7 +8500,7 @@ function editChannelModal(number) {
             renderSplit();
         });
 
-        node.querySelector('[data-role="newsRow"]').hidden = !!c.news;
+        node.querySelector('[data-role="newsRow"]').hidden = !!c.news || !!c.internet;
         node.querySelector('[data-role="makeNews"]').addEventListener('click', async () => {
             if (!confirm(`Make ${c.name} a news channel?\n\nIts other programmes are left out the next time its week is built.`)) return;
             // Not api(): that speaks for the channel being edited, which need not be this one.
@@ -9152,6 +9178,8 @@ document.addEventListener('DOMContentLoaded', () => {
         el('trVideo').addEventListener('error', () => {
             if (el('trVideo').getAttribute('src')) toast('That trailer could not be played here. Reload the page and try again', 'err');
         });
+        // One of the channel's own designs (trailer_looks.js) was made, changed, chosen or deleted.
+        document.addEventListener('trailer-looks-changed', () => { if (JSON.stringify(asked()) === saved) load(true); });
         load(true);
     })();
 
@@ -9496,7 +9524,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // both just add to the same backend queue (download_queue.py), so listing
     // and reporting is identical either way. Nothing here disables the submit
     // button: being able to queue the next one WHILE this one runs is the point.
-    let _dlPoll = null;
+    let _dlPoll = null, _dlEvery = 0;
     const _dlHandled = new Set();     // job ids whose completion we've acted on
     const _dlOpen = new Set();        // job ids whose list of videos is open: the rows are redrawn as it works
     let _stagedRefreshedAt = 0;       // throttle for the mid-download staging refresh
@@ -9515,7 +9543,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (p.current) bits.push(esc(p.current));
                 if (p.percent) bits.push(p.percent);
                 if (p.total) bits.push(`item ${p.done || 0}/${p.total}`);
-                detail = bits.join(' · ') || 'starting…';
+                detail = p.status === 'resting' ? ['a short rest before the next one', ...bits].join(' · ')
+                    : bits.join(' · ') || 'starting…';
             } else if (j.status === 'done') {
                 const s = j.summary || {};
                 const where = s.staged ? 'staging' : (downloadDestFolders.find(f => f.path === s.dest)?.name || s.dest);
@@ -9527,7 +9556,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (j.status === 'cancelled') {
                 detail = 'cancelled';
             } else {
-                detail = 'waiting';
+                detail = j.held ? 'waiting for YouTube' : 'waiting';
             }
             const cancellable = j.status === 'queued' || j.status === 'running';
             // Each video in a multi-video job, with its own ✕ (2026-12-14).
@@ -9611,10 +9640,63 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // The YouTube login for downloads: the page only ever hears whether there is one.
+    let _ytLogin = { set: false };
+    function showYtLogin(r) {
+        if (!r || r.error) return;
+        _ytLogin = r;
+        const since = r.added_at ? new Date(r.added_at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
+        document.getElementById('ytLoginState').textContent = !r.set ? '(optional)' : r.ended ? '⚠️ ended by YouTube: put in a new one' : `✅ saved ${since}`;
+        document.getElementById('btnYtLoginRemove').hidden = !r.set;
+        document.getElementById('btnYtLoginSave').textContent = r.set ? 'Save new login' : 'Save login';
+    }
+    document.getElementById('btnYtLoginSave')?.addEventListener('click', async (e) => {
+        const file = document.getElementById('ytLoginFile'), text = document.getElementById('ytLoginText'), msg = document.getElementById('ytLoginMsg');
+        e.target.disabled = true;
+        const f = file.files[0];
+        const r = f && f.size > 2000000 ? { error: 'That is too big to be a cookies file' }
+            : await api('/api/downloads/youtube-login', 'POST', { cookies: f ? await f.text() : text.value });
+        e.target.disabled = false;
+        if (!r || r.error) { msg.textContent = (r && r.error) || 'It could not be saved'; return; }
+        file.value = ''; text.value = '';
+        msg.textContent = r.trying ? 'Saved. Trying what was waiting now.' : 'Saved. The next YouTube download uses it.';
+        refreshDownloadQueue();
+    });
+    document.getElementById('btnYtLoginRemove')?.addEventListener('click', async () => {
+        if (!confirm('Remove the YouTube login from this machine?')) return;
+        const r = await api('/api/downloads/youtube-login', 'DELETE');
+        document.getElementById('ytLoginMsg').textContent = r && !r.error ? 'Removed.' : 'It could not be removed';
+        refreshDownloadQueue();
+    });
+
+    // YouTube refuses a connection that has asked for too much, for a while.
+    function showDownloadHold(hold, waiting) {
+        const box = document.getElementById('downloadHold');
+        if (!box) return;
+        box.hidden = !hold;
+        if (!hold) { box.innerHTML = ''; return; }
+        const t = new Date(hold.until * 1000);
+        const day = t.toDateString() === new Date().toDateString() ? '' : ` on ${t.toLocaleDateString('en-GB', { weekday: 'long' })}`;
+        const at = t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        box.innerHTML = `⏸️ <strong>YouTube is refusing this connection for now</strong>, because of too many requests. `
+            + (waiting ? `Nothing in the queue is lost: it will be tried again at ${at}${day}.` : `Anything you add from there will wait until ${at}${day}.`)
+            + ` ${_ytLogin.set && !_ytLogin.ended ? 'It refused the saved login too.' : 'A spare YouTube login, below, may get round it.'} Other sites still work. `
+            + (waiting ? '<button type="button" class="btn btn-ghost btn-sm" title="If YouTube still refuses, the next wait is longer">Try now</button>' : '');
+        box.querySelector('button')?.addEventListener('click', async (e) => {
+            e.target.disabled = true;
+            const r = await api('/api/downloads/queue/go', 'POST');
+            if (!r || r.error) toast((r && r.error) || 'Could not try it', 'err');
+            else toast('Trying YouTube again, within a few seconds', 'ok');
+            refreshDownloadQueue();
+        });
+    }
+
     refreshDownloadQueue = async function () {
         const r = await api('/api/downloads/queue');
         const jobs = (r && r.jobs) || [];
         renderDownloadQueueRows(jobs);
+        showYtLogin(r && r.login);
+        showDownloadHold(r && r.hold, jobs.some(j => j.held));
 
         // Per-job completion side effects, once each. The station has already
         // looked at the folder by the time it calls a job done.
@@ -9644,7 +9726,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // post-move refresh looking exactly as if the move hadn't worked. Keep
         // it current as the files land; throttled, since each refresh lists a
         // folder that usually lives on the NAS.
-        if (busy && Date.now() - _stagedRefreshedAt > 5000) {
+        const moving = jobs.some(j => j.status === 'running' || (j.status === 'queued' && !j.held));
+        if (moving && Date.now() - _stagedRefreshedAt > 5000) {
             _stagedRefreshedAt = Date.now();
             loadStagedDownloads();
         }
@@ -9657,9 +9740,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `Downloading${waiting ? ` — ${waiting} more waiting` : ''}…`
                 : '';
         }
-        // Poll only while something is actually happening.
-        if (busy && !_dlPoll) _dlPoll = setInterval(refreshDownloadQueue, 1500);
-        if (!busy && _dlPoll) { clearInterval(_dlPoll); _dlPoll = null; }
+        // Poll only while something is actually happening, and seldom while it
+        // only waits for YouTube: that can be a day.
+        const every = moving ? 1500 : busy ? 15000 : 0;
+        if (every !== _dlEvery) {
+            clearInterval(_dlPoll);
+            _dlPoll = every ? setInterval(refreshDownloadQueue, every) : null;
+            _dlEvery = every;
+        }
     };
 
     document.getElementById('btnClearFinishedDownloads')?.addEventListener('click', async () => {
@@ -12691,8 +12779,26 @@ function getSeqSchedule() {
         ? { source: own ? '' : src.value, path: own ? src.selectedOptions[0].dataset.path : (trk && trk.value) || '',
             volume_db: vol ? +vol.value : -12, enabled: true }
         : {};
-    return { use_at, active, music };
+    const announce = use_at.includes('standby') ? { lines: document.getElementById('seqAnnounce').value, every: +document.getElementById('seqAnnounceEvery').value || 3 } : null;
+    return { use_at, active, music, announce };
 }
+// An announcer now and then is only for a standby, which goes round.
+function seqShowStandby() {
+    document.getElementById('seqStandby').hidden = !document.querySelector('.seq-useat[value="standby"]').checked;
+}
+document.addEventListener('change', e => { if (e.target.matches?.('.seq-useat')) seqShowStandby(); });
+document.addEventListener('click', async e => {
+    if (e.target.id === 'btnSeqAnnounceUsual') {
+        document.getElementById('seqAnnounce').value = ((await api('/api/standby')).lines || []).join('\n');
+    } else if (e.target.id === 'btnStandbyStarter') {
+        e.target.disabled = true;
+        const r = await api('/api/standby/starter', 'POST', {});
+        if (r.error) { e.target.disabled = false; toast(r.error, 'err'); return; }
+        toast('Made: a card in the Producer, and a sequence that shows it. Change either as you like.', 'ok');
+        await loadSavedSequences();
+        openSeqGuide(r.sequence);
+    }
+});
 // A ready-made station's own music: a file it came with, in no library folder.
 const SEQ_OWN_MUSIC = '*own';
 function setSeqSchedule(seq) {
@@ -12707,6 +12813,10 @@ function setSeqSchedule(seq) {
     }
     const ua = (seq && seq.use_at) || [];
     document.querySelectorAll('.seq-useat').forEach(c => { c.checked = ua.includes(c.value); });
+    const said = (seq && seq.announce) || {};
+    document.getElementById('seqAnnounce').value = (said.lines || []).join('\n');
+    document.getElementById('seqAnnounceEvery').value = said.every || 3;
+    seqShowStandby();
     const act = (seq && seq.active) || {};
     const days = act.days || [];
     document.querySelectorAll('.seq-day').forEach(c => { c.checked = days.includes(c.value); });
@@ -12738,13 +12848,17 @@ function setSeqSchedule(seq) {
 // else picks from.
 // The tracks in the chosen source. "" means "any", which is what the bed did
 // before a track could be named — a fresh random pick each time it airs.
+let _seqTracksAsked = 0;
 async function fillSeqMusicTracks(source, selected) {
     const sel = document.getElementById('seqMusicTrack');
     if (!sel) return;
+    const mine = ++_seqTracksAsked;
     sel.innerHTML = '<option value="">Any (picked at random)</option>';
     sel.disabled = !source || source === SEQ_OWN_MUSIC;
     if (sel.disabled) { sel.innerHTML = '<option value="">–</option>'; return; }
     const r = await api(`/api/media-sources/${encodeURIComponent(source)}`);
+    // Opening a sequence asks twice at once, and each track was listed twice (2 January 2027).
+    if (mine !== _seqTracksAsked) return;
     for (const m of ((r && r.media) || [])) {
         if (!m.path) continue;
         const name = m.filename || m.path.split('/').pop();
@@ -13274,6 +13388,7 @@ const SEQ_MOMENTS = [
     ['programme_junction', '📺 Between programmes', 'An ident'],
     ['break', '📣 In the middle of a programme', 'Adverts on their own'],
     ['closedown', '🌙 Closedown', 'The station’s own goodnight'],
+    ['standby', '⏳ Standby or breakdown', 'A plain card, or a news channel’s own'],
 ];
 
 function renderSavedSeqList() {
@@ -13290,6 +13405,7 @@ function renderSavedSeqList() {
         ${list.length ? `<ul>${list.map(row).join('')}</ul>` : `<p class="hint">${empty}</p>`}</section>`;
     const loose = savedSequences.filter(s => !(s.use_at || []).length);
     el.innerHTML = SEQ_MOMENTS.map(([id, title, own]) => group(title, savedSequences.filter(s => (s.use_at || []).includes(id)), `${own} plays, as you have made nothing for this.`.replace('Adverts on their own plays', 'Adverts play on their own'), id)).join('')
+        + (savedSequences.some(s => (s.use_at || []).includes('standby')) ? '' : '<p><button type="button" class="btn btn-ghost btn-sm" id="btnStandbyStarter">⏳ Make me a standby to start from</button></p>')
         + (loose.length ? group('🗂 Played by hand, or inside another', loose) : '');
 }
 
@@ -14023,7 +14139,7 @@ function renderChannelsPage() {
     box.innerHTML = inOrder.map(c => {
         const guest = dialOf(c) !== c.number, hosting = !guest && channelList.some(x => x !== c && dialOf(x) === c.number);
         const onAir = c.number === currentChannel, being = c.number === edit;
-        const srcs = c.sources === null || c.sources === undefined
+        const srcs = c.internet ? 'Internet TV: a live feed' : c.sources === null || c.sources === undefined
             ? 'every source' : (c.sources.length ? c.sources.join(', ') : 'no sources yet');
         const armed = airArmedFor === c.number;
         return `<div class="ch-row${being ? ' is-current' : ''}${guest ? ' is-guest' : ''}">
@@ -14037,8 +14153,8 @@ function renderChannelsPage() {
             <span class="ch-row-actions">
                 ${being ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-strip-ch="${c.number}">Edit its settings</button>`}
                 <button type="button" class="btn btn-ghost btn-sm" data-ch-modal="${c.number}">✎ Name &amp; number…</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-ch-folders>📁 What it shows…</button>
-                ${hosting || channelList.length < 2 ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-ch-share="${c.number}">🕘 ${guest ? 'Its times…' : 'Share a number…'}</button>`}
+                ${c.internet ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-ch-folders>📁 What it shows…</button>'}
+                ${hosting || c.internet || channelList.length < 2 ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-ch-share="${c.number}">🕘 ${guest ? 'Its times…' : 'Share a number…'}</button>`}
                 ${onAir || guest ? '' : `<button type="button" class="btn btn-sm ${armed ? 'btn-danger' : 'btn-ghost'}" data-strip-air="${c.number}">${armed ? 'Press again to put on the TV' : '📺 Put to air…'}</button>`}
             </span>
             ${hosting ? `<div class="share-week" data-share-week="${c.number}">${shareWeeks[c.number] || ''}</div>` : ''}

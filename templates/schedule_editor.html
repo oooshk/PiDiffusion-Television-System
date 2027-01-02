@@ -226,6 +226,7 @@
                 <button class="tab" data-tab="regulars" data-group="programming">Days</button>
                 <button class="tab" data-tab="coverage" data-group="programming">What's covered</button>
                 <button class="tab" data-tab="news" data-group="programming" data-off="1" hidden>News</button>
+                <button class="tab" data-tab="internet" data-group="programming" data-off="1" hidden>Internet TV</button>
 
                 <button class="tab" data-tab="branding" data-group="presentation">Branding</button>
                 <button class="tab" data-tab="producer" data-group="presentation">Producer</button>
@@ -802,6 +803,7 @@
                         <label class="sw-preset"><input type="checkbox" class="seq-useat" value="break"><span><strong>In the middle of a programme</strong><small>The advert breaks</small></span></label>
                         <label class="sw-preset"><input type="checkbox" class="seq-useat" value="startup"><span><strong>Start of the day</strong><small>In place of the station’s own caption and clock. It starts early enough to end on the first programme, and has no adverts</small></span></label>
                         <label class="sw-preset"><input type="checkbox" class="seq-useat" value="closedown"><span><strong>Closedown</strong><small>After the last programme</small></span></label>
+                        <label class="sw-preset"><input type="checkbox" class="seq-useat" value="standby"><span><strong>Standby or breakdown</strong><small>When the channel has nothing to show: news that is not ready, a feed that has stopped, or a long wait. It goes round until there is</small></span></label>
                     </div>
                     <p class="sw-hint">Tick none to keep it for playing by hand, or for use inside another.</p>
                     <details class="adv" id="seqOnly"><summary>Only on certain days, times or programmes</summary>
@@ -929,6 +931,13 @@
                             <button type="button" class="btn btn-ghost" id="btnSeqStepCancel">Cancel</button></div>
                       </div>
                     </div>
+                    <div id="seqStandby" hidden>
+                        <div class="field"><label for="seqAnnounce">The announcer says, now and then <span class="hint-inline">(one line each, said in turn; empty for nobody)</span></label>
+                            <textarea id="seqAnnounce" rows="3" maxlength="1300" placeholder="Please stand by. We will be with you as soon as we can."></textarea></div>
+                        <div class="path-row"><label for="seqAnnounceEvery">Minutes apart</label>
+                            <input type="number" id="seqAnnounceEvery" min="1" max="30" value="3" style="width:80px">
+                            <button type="button" class="btn btn-ghost btn-sm" id="btnSeqAnnounceUsual">Use the usual words</button></div>
+                    </div>
                   </div>
 
                   <div data-pane="Music" data-icon="🎵" hidden>
@@ -1025,7 +1034,8 @@
                     <form id="trailerForm" class="gen-form">
                         <label class="check span2"><input type="checkbox" id="trOn"> Make and show promo trailers</label>
                         <div class="field span2"><label for="trLook">Look</label><select id="trLook"></select>
-                            <div id="trMix" class="checks" hidden></div></div>
+                            <div id="trMix" class="checks" hidden></div>
+                            <span class="hint-inline"><a href="#" id="trDesign">Design an animated one of your own</a></span></div>
                         <div class="field span2"><label for="trVoice">Voice</label><select id="trVoice"></select>
                             <span class="hint-inline">For the trailers only. Everything else the announcer says follows the rota in Presentation › Announcer.</span></div>
                         <div class="field"><label for="trCount">How many each evening</label><input type="number" id="trCount" min="1" max="4" required></div>
@@ -1349,6 +1359,27 @@
                 </div>
 
 
+                <div class="card" id="scramblerCard">
+                    <h2>Scrambled channel <span class="hint-inline">(like an old satellite decoder)</span></h2>
+                    <p class="hint">The picture cut up and slid sideways, with static and the decoder’s message. The programme runs on underneath, so nothing is late or missed. Each of these is separate, and all are off until you choose them. Each channel has its own.</p>
+                    <div class="look-grid">
+                        <div class="look-view"><canvas id="scrCanvas" width="800" height="600"></canvas><div class="scr-card" id="scrCard"></div><div class="hint" id="scrSay" role="status"></div></div>
+                        <div>
+                            <div class="field"><label for="scr_change">When you switch to this channel</label><select id="scr_change"></select>
+                                <span class="hint-inline">A couple of seconds of it, before the picture clears</span></div>
+                            <div class="field"><label for="scr_air">During its programmes</label><select id="scr_air"></select>
+                                <span class="hint-inline">A few seconds at a time</span></div>
+                            <div class="field"><label for="scr_sound">Sound meanwhile</label><select id="scr_sound"></select></div>
+                            <label class="check"><input type="checkbox" id="scr_card"> Show a message</label>
+                            <div class="field"><label for="scr_line1">First line</label><input type="text" id="scr_line1"></div>
+                            <div class="field"><label for="scr_line2">Second line <span class="hint-inline">(optional)</span></label><input type="text" id="scr_line2"></div>
+                            <label class="check"><input type="checkbox" id="scr_everything"> Over the news and announcements too</label>
+                            <div class="path-row"><button type="button" class="btn btn-primary" id="btnScrSave">Save for this channel</button>
+                                <button type="button" class="btn btn-ghost" id="btnScrNow">📡 Do it now, on the TV</button></div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="card">
                     <h2>Listings times</h2>
                     <label class="switch-row">
@@ -1380,6 +1411,14 @@
                         <h3 class="subhead">Preview</h3>
                         <video id="producerPreview" controls style="width:100%;border-radius:8px;background:#000"></video>
                     </div>
+                </div>
+
+                <!-- Filled in by static/trailer_looks.js -->
+                <div class="card" id="trailerLooks">
+                    <div class="panel-head"><h2>Animated trailers</h2>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnTlNew">+ New animated trailer</button></div>
+                    <p class="hint">The moving part of this channel's promo trailers: the opening, the change from one programme to the next, and the line-up. Design one here, then choose it in <a href="#" data-goto-trailers>Presentation › Trailers</a>.</p>
+                    <div id="tlList"></div>
                 </div>
 
                 <div class="card" id="producerStudio">
@@ -1429,6 +1468,7 @@
                         <button type="button" class="btn btn-ghost btn-sm" data-pr-add="logo">+ Station logo</button>
                         <button type="button" class="btn btn-ghost btn-sm" data-pr-add="rect">+ Panel / shape</button>
                         <button type="button" class="btn btn-ghost btn-sm" data-pr-add="clock">+ Clock</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-pr-add="countdown" title="Counts to when the channel will have something on. For a standby card">+ Countdown</button>
                     </div>
 
                     <div class="pr-workspace">
@@ -1444,6 +1484,9 @@
                     <div id="prElementEditor" style="display:none">
                         <h3 class="subhead">Selected element</h3>
                         <div class="gen-form">
+                            <div class="field span2" id="prEditWaitingField" style="display:none"><label for="prEditWaiting">When there is nothing to count to</label>
+                                <input type="text" id="prEditWaiting" maxlength="60">
+                                <span class="hint-inline">In the text below, {count} is the time left and {at} is when: “Back at {at}, in {count}”. It counts on a standby card only.</span></div>
                             <div class="field span2" id="prEditTextField"><label>Text</label>
                                 <textarea id="prEditText" rows="2" maxlength="400"></textarea>
                                 <span class="hint-inline">Tokens are filled in automatically when playout uses this card (sample text is shown while designing).
@@ -1548,17 +1591,8 @@
                                 <input type="number" id="prEditClockGapSize" min="0.5" max="3" step="0.05" value="1"></div>
                             <div class="field span2" id="prEditFaceField"><label>Face</label>
                                 <select id="prEditFace">
-                                    <option value="regional">ITV regional (long bar at 12)</option>
-                                    <option value="tvs">TVS (bold bars at the quarters)</option>
-                                    <option value="double">Double bars at the quarters</option>
-                                    <option value="minutes">Fine minute marks, red second hand</option>
-                                    <option value="numbers">Numbers 1 to 12</option>
-                                    <option value="roman">Roman numerals</option>
-                                    <option value="dots">Dots</option>
-                                    <option value="station">Railway station (white dial)</option>
-                                    <option value="four">Channel 4, 1982 (coloured hands)</option>
-                                    <option value="digital">Digital</option>
-                                </select></div>
+                                    {% for id, name in clock_faces %}<option value="{{ id }}">{{ name }}</option>
+                                    {% endfor %}</select></div>
                             <div class="field" id="prEditClockSecondsField">
                                 <label class="check"><input type="checkbox" id="prEditClockSeconds"> Second hand</label>
                                 <p class="hint">The station clock shown before a programme has a moving second hand either way. This is for a clock on any other card, which is a still picture: its second hand stands still until the minute turns.</p></div>
@@ -1620,6 +1654,9 @@
                 </div>
             </section>
 
+
+            <!-- ===== Internet TV panel: filled in by static/internet_tv.js ===== -->
+            <section class="panel" data-panel="internet" id="internetPanel"></section>
 
             <!-- ===== News panel: filled in by static/news.js ===== -->
             <section class="panel" data-panel="news" id="newsPanel"></section>
@@ -1983,7 +2020,28 @@
                         <span class="grow"></span>
                         <button type="button" class="btn btn-ghost btn-sm" id="btnClearFinishedDownloads">Clear finished</button>
                     </div>
+                    <div id="downloadHold" class="hint" hidden></div>
                     <div id="downloadQueue"></div>
+
+                    <details class="adv-fold" id="ytLogin" style="margin-top:14px">
+                        <summary>YouTube login <span class="hint-inline" id="ytLoginState">(optional)</span></summary>
+                        <p class="hint">Only needed if YouTube keeps refusing. <strong>Use a spare account, not your main one:</strong> YouTube can suspend an account that downloads. It won't take a name and password here, only a <em>cookies.txt</em> file from a browser that is signed in.</p>
+                        <ol class="hint" style="list-style:decimal;padding-left:22px">
+                            <li>On a computer, add a “cookies.txt” export add-on to the browser, and allow it in private windows.</li>
+                            <li>Open a new <strong>private window</strong> and sign in to YouTube with the spare account.</li>
+                            <li>In that same tab, go to <code>youtube.com/robots.txt</code>, and export the cookies for youtube.com.</li>
+                            <li><strong>Close the private window</strong> without pressing Sign out. Left open, it soon makes this login stop working.</li>
+                            <li>Choose the file here, press <strong>Save login</strong>, then delete the file: anyone who has it can use the account.</li>
+                        </ol>
+                        <div class="field"><label for="ytLoginFile">The cookies file</label><input type="file" id="ytLoginFile" accept=".txt,text/plain"></div>
+                        <div class="field"><label for="ytLoginText">Or paste what is in it</label><textarea id="ytLoginText" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%"></textarea></div>
+                        <div class="stack-row" style="gap:8px;align-items:center;margin-top:8px">
+                            <button type="button" class="btn btn-primary btn-sm" id="btnYtLoginSave">Save login</button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btnYtLoginRemove" hidden>Remove login</button>
+                            <span class="hint" id="ytLoginMsg" role="status"></span>
+                        </div>
+                        <p class="hint">It stays on this machine. It is sent only to YouTube, and isn't shown again, logged or put in settings backups.</p>
+                    </details>
                 </div>
 
                 <div class="card" id="wishCard">
@@ -2748,6 +2806,42 @@
         </div>
     </template>
 
+    <template id="tpl-trailer-look">
+        <div class="modal-backdrop">
+            <div class="modal modal-wide tl-modal">
+                <div class="modal-head"><h2 data-role="title">New animated trailer</h2><button type="button" class="modal-x" data-close aria-label="Close">✕</button></div>
+                <div class="modal-body tl-body">
+                    <div class="tl-look">
+                        <div class="tl-screen"><img data-role="stills" alt="Four moments of the trailer: the opening, a change of programme, a caption and the line-up" hidden>
+                            <video data-role="film" playsinline muted controls hidden></video></div>
+                        <div class="tl-watch"><button type="button" class="btn btn-ghost btn-sm" data-role="watch">▶ Watch it move</button>
+                            <span data-role="say" role="status"></span></div>
+                    </div>
+                    <form data-role="form" class="gen-form">
+                        <div class="span2" data-role="starters"></div>
+                        <div class="field span2"><label for="tlName">Name</label><input type="text" id="tlName" data-f="name" maxlength="40" required></div>
+                        <div class="field"><label for="tlMotion">How the picture changes</label><select id="tlMotion" data-f="motion"></select></div>
+                        <div class="field"><label for="tlArrival">The logo</label><select id="tlArrival" data-f="arrival"></select></div>
+                        <div class="field"><label for="tlGround">Background</label><select id="tlGround" data-f="ground"></select></div>
+                        <div class="field"><label for="tlWord">Headline word</label><input type="text" id="tlWord" data-f="word" maxlength="20" placeholder="TONIGHT"></div>
+                        <div class="field" data-role="pictureField"><label for="tlPicture">The picture behind</label>
+                            <div class="path-row"><select id="tlPicture" data-f="picture"></select><label class="btn btn-ghost btn-sm">Send one<input type="file" accept="image/*" data-send="picture" hidden></label></div></div>
+                        <div class="field" data-role="dimField"><label for="tlDim">How dark it is made (%)</label><input type="number" id="tlDim" data-f="dim" min="0" max="90" step="5"></div>
+                        <div class="span2 tl-colours" data-role="colours"></div>
+                        <div class="field"><label for="tlFont">Lettering</label><select id="tlFont" data-f="font"></select></div>
+                        <div class="field"><label for="tlLogo">Which logo</label>
+                            <div class="path-row"><select id="tlLogo" data-f="logo"></select><label class="btn btn-ghost btn-sm">Send one<input type="file" accept="image/*" data-send="logo" hidden></label></div></div>
+                        <div class="modal-foot span2">
+                            <span style="flex:1"></span>
+                            <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </template>
+
     <template id="tpl-share-modal">
         <div class="modal-backdrop">
             <div class="modal">
@@ -2764,7 +2858,7 @@
                     <div class="span2" data-role="times"></div>
                     <div class="span2 share-add"><button type="button" class="btn btn-ghost btn-sm" data-share-add="days">+ Same time on chosen days</button>
                         <button type="button" class="btn btn-ghost btn-sm" data-share-add="run">+ From one day to another</button></div>
-                    <label class="check span2"><input type="checkbox" data-f="goodbye" checked> <span>Say goodnight before the other one comes on <span class="hint-inline">(its closedown, without the teletext or test card)</span></span></label>
+                    <label class="check span2"><input type="checkbox" data-f="goodbye" checked> <span>Say goodbye before the other one comes on <span class="hint-inline">(its closedown, without the teletext or test card, then its announcer over an ident: "Coming up next…")</span></span></label>
                     <div class="hint span2 share-say" data-role="say" role="status"></div>
                     <div class="modal-foot span2">
                         <button type="button" class="btn btn-danger btn-sm" data-role="stop" hidden>Stop sharing</button>
@@ -3528,6 +3622,7 @@
 
     <script src="/static/transport.js"></script>
     <script src="/static/picture_look.js"></script>
+    <script src="/static/scrambler.js"></script>
     <script src="/static/voice_style.js"></script>
     <script src="/static/script.js"></script>
     <script src="/static/guided.js"></script>
@@ -3535,6 +3630,8 @@
     <script src="/static/teletext_viewer.js"></script>
     <script src="/static/teletext.js"></script>
     <script src="/static/news.js"></script>
+    <script src="/static/internet_tv.js"></script>
+    <script src="/static/trailer_looks.js"></script>
     <script src="/static/gpio_buttons.js"></script>
     <script src="/static/setup.js" defer></script>
     <script src="/static/stream_panel.js"></script>

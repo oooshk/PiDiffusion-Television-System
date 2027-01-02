@@ -34,6 +34,8 @@ ACTIONS: Dict[str, Dict[str, str]] = {
     "return":    {"label": "Return to Schedule", "icon": "↩"},
     "fade":      {"label": "Fade to Black", "icon": "⬛"},
     "closedown": {"label": "Closedown", "icon": "🌙"},
+    "standby":   {"label": "Please stand by", "icon": "⏳"},
+    "scramble":  {"label": "Scramble for a few seconds", "icon": "📡"},
     "channel_up":   {"label": "Channel Up", "icon": "🔼"},
     "channel_down": {"label": "Channel Down", "icon": "🔽"},
 }

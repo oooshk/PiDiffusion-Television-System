@@ -134,6 +134,9 @@
                 W.loaded = was;
                 box.innerHTML = `
                 <h2>${isNew ? 'A new channel' : W.mode === 'review' ? 'Your station' : 'Choose your station'}</h2>
+                ${fresh ? `<fieldset class="sw-what"><legend>What is it?</legend>
+                  <label><input type="radio" name="swWhat" value="station" checked> <strong>A station</strong><small>Made from your own films and programmes, or making its own news</small></label>
+                  <label><input type="radio" name="swWhat" value="internet"> <strong>Internet TV</strong><small>A live channel from an address on the internet or your network</small></label></fieldset>` : ''}
                 ${W.mode === 'review' ? '' : `
                 <p class="sw-hint">Each has a logo, idents with their own music, break bumpers, a start-up and a closedown, and its own hours, adverts and mix of programmes. Or choose <strong>My own</strong>. All of it can be changed later.</p>
                 <div id="swPacks"></div>`}
@@ -148,16 +151,29 @@
                       ${list.map(c => `<option value="${c.number}">A copy of ${h(c.name)}’s setup (not its schedule)</option>`).join('')}
                     </select></label>` : ''}
                 </div>
+                <div id="swFeed" hidden></div>
                 <div id="swAgain"></div>
                 <p class="sw-hint" id="swPackName" role="status"></p>
-                <h3>Its hours and adverts</h3>
+                <div id="swFormat"><h3>Its hours and adverts</h3>
                 <p class="sw-hint">Sets the broadcast hours, the shape of the day and how many adverts there are. All of it can be changed under Programming › Format.</p>
                 <label class="sw-style"><select id="swPreset" aria-label="Style">
                   ${W.mode === 'review' ? '<option value="">Keep the current settings</option>' : ''}
                   ${presetOptions(presets)}
                   ${W.mode === 'review' ? '' : '<option value="">None: I will set it up myself</option>'}
                 </select></label>
-                <p class="sw-hint" id="swPresetAbout"></p>`;
+                <p class="sw-hint" id="swPresetAbout"></p></div>`;
+                W.feed = null;
+                W.node.querySelectorAll('[name="swWhat"]').forEach(x => x.addEventListener('change', () => {
+                    const live = x.value === 'internet';
+                    if (live && !$('#swFeed').firstChild) W.readFeed = InternetTV.form($('#swFeed'));
+                    W.feed = live ? W.readFeed : null;
+                    $('#swFeed').hidden = !live;
+                    for (const id of ['#swPacks', '#swFormat', '#swPackName', '#swAgain']) $(id).hidden = live;
+                    for (const el of [$('#swPacks').previousElementSibling, $('#swClone')?.closest('label'), $('#swShort').closest('label')]) if (el) el.hidden = live;
+                    W.node.querySelectorAll('[data-sw-step]').forEach((li, n) => { li.hidden = live && n > 0; });
+                    $('#swNext').textContent = live ? 'Add it' : 'Next';
+                    say('');
+                }));
                 const pick = $('#swPreset'), about = () => {
                     $('#swPresetAbout').textContent = (presets.find(p => p.id === pick.value) || {}).description || '';
                 };
@@ -203,6 +219,7 @@
                 if (!name) { say('Give the station a name.', true); return false; }
                 const num = $('#swNum').value === String(W.ch) ? W.ch : W.number();
                 if (num === null) { say('That channel number will not do.', true); $('#swNum').focus(); return false; }
+                if (W.feed) return addFeed(name, num);
                 const bring = !!$('#swBring')?.checked;
                 if (W.mode === 'channel' && W.ch === null) {
                     const clone = $('#swClone')?.value;
@@ -659,6 +676,17 @@
     }
 
     // --- media helpers ----------------------------------------------------
+    // Internet TV: the one page is all there is to it.
+    async function addFeed(name, number) {
+        const internet = W.feed();
+        if (!internet) return false;
+        const r = await req('/api/channels', 'POST', { name, number, sources: [], internet });
+        if (r.error) { say(r.error, true); return false; }
+        W.ch = r.channel.number;
+        W.steps = ['station'];
+        return true;
+    }
+
     async function pickKind(btn) {
         const kind = btn.dataset.swPick;
         const msg = btn.parentElement.querySelector('.sw-pick-msg');
@@ -927,7 +955,7 @@
     // mode: 'first' (fresh install), 'review' (Run setup again), 'channel' (Add channel)
     async function openSetupWizard(opts = {}) {
         // Nothing carried over from the channel before: its style, pack, name or folders.
-        for (const k of ['pack', 'packOn', 'preset', 'lib', 'libFor', 'libSources', 'again', 'number', 'loaded', 'text', 'textFor']) delete W[k];
+        for (const k of ['pack', 'packOn', 'preset', 'lib', 'libFor', 'libSources', 'again', 'number', 'feed', 'readFeed', 'loaded', 'text', 'textFor']) delete W[k];
         W.name = '';
         W.mode = opts.mode || 'first';
         W.furthest = 0;

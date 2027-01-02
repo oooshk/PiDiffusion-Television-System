@@ -202,7 +202,7 @@ def choose(ed: Dict[str, Any], room: float, weather: bool) -> List[Dict[str, Any
 
 def _edition(source: int, at: datetime) -> Optional[Dict[str, Any]]:
     """The newest half hour there is for a programme at `at`."""
-    have = studio.editions(source)
+    have = [e for e in studio.editions(source) if not e.get("cleared")]
     return next((e for e in have if e["at"] <= studio.stem(at)), None) or (have[0] if have else None)
 
 

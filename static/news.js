@@ -299,10 +299,10 @@ window.NewsPanel = (() => {
             <p class="hint">A story on both channels is read and drawn once, in the colours of both. Without it each channel makes its own. Any that ${esc(d.sports)} has already stay until they are too old to show.</p>` : ''}
             ${d.news ? `<h3>Sharing</h3><p class="hint">${d.sister ? `This channel uses ${esc(d.news)}’s reports of sport when it has the same story.` : `${esc(d.news)} does not share its reports of sport, so this channel makes all its own.`} The switch is on ${esc(d.news)}’s own tab, under Settings.</p>` : ''}
             <h3>On your other channels</h3><p class="hint">Another channel can show this news at a time of its own, under a name of its own, such as “ITV National News and Weather, provided by ${esc((d.name || 'this channel'))}”. Choose that channel at the top of the page, then Programming › Days › Add Recurring Slot, and match by “News from a news channel”.</p>
-            <h3>Starting again</h3><p class="hint">Throws out every story, report, recording and picture ${esc(d.name || 'this channel')} has, and gathers the news afresh. Your settings, your own stories and your special reports are kept. What is on now stays until the next new news, and the reports take an hour or two to build up again.</p>
+            <h3>Starting again</h3><p class="hint">Throws out every story, report, recording and picture ${esc(d.name || 'this channel')} has, and gathers the news afresh. Your settings, your own stories and your special reports are kept. The stand-by cards are shown straight away, until the new news is ready. The reports take an hour or two to build up again.</p>
             <button type="button" class="btn btn-sm" id="stClear">Clear out all the ${d.settings.look === 'pdsn' ? 'sport' : 'news'}</button>`;
         $('#stClear').addEventListener('click', async (e) => {
-            if (!confirm(`Clear out everything ${d.name || 'this channel'} has made, and start again? This can't be undone.`)) return;
+            if (!confirm(`Clear out everything ${d.name || 'this channel'} has made, and start again? The stand-by cards are shown until the new news is ready. This can't be undone.`)) return;
             e.target.disabled = true;
             const r = await api('/api/news/clear', 'POST', { sure: true });
             e.target.disabled = false;

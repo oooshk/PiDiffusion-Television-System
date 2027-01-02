@@ -22,7 +22,8 @@ at the right moment for the clock, not where you left.
 - a **Library file**, from the start or part-way through
 - a **card** from the Producer
 - a **sequence** from Junctions
-- a **transport action**, such as the clock, the test card or an advert break
+- a **transport action**, such as the clock, the test card, an advert break, *Please stand by*,
+  or [a few seconds of scrambling](07-graphics-branding.md#scrambled-channel)
 
 **↩ Return to Schedule** goes back.
 

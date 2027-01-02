@@ -81,6 +81,31 @@ def synthesis_priority(priority: int, deadline: Optional[float] = None):
         _local.deadline = prev_d
 
 
+class NotWanted(BaseException):
+    """The line being waited for is for a channel since left. Not an Exception: nothing
+    between here and while_wanted should take it for a failure and go on without."""
+
+
+@contextlib.contextmanager
+def while_wanted(wanted):
+    """Lines asked for on THIS thread are given up, before they are begun, once
+    `wanted()` is False; the work that asked for them ends here. Going round the
+    channels left 26 of them queued, a minute each (2 January 2027)."""
+    _local.wanted = wanted
+    try:
+        yield
+    except NotWanted:
+        logger.debug("Lines given up: the channel was left")
+    finally:
+        _local.wanted = None
+
+
+def look_again() -> None:
+    """Have everything that is waiting ask whether it is still wanted."""
+    with _SYNTH_COND:
+        _SYNTH_COND.notify_all()
+
+
 @contextlib.contextmanager
 def voice_slot(slot_key: str):
     """Name the KIND of line this thread is about to resolve ("closedown",
@@ -131,10 +156,13 @@ def _acquire_synth(priority: int, deadline: Optional[float]) -> bool:
     NOT synthesise — it should fall back to a cached line or to silence."""
     ticket = (priority, next(_synth_seq))
     global _synth_busy, _synth_holder
+    wanted = getattr(_local, "wanted", None)
     with _SYNTH_COND:
         heapq.heappush(_synth_queue, ticket)
         try:
             while True:
+                if wanted is not None and not wanted():
+                    raise NotWanted
                 if not _synth_busy and _synth_queue and _synth_queue[0] == ticket:
                     aside = _news_until - time.monotonic() if deadline is None and priority > PRIORITY_NEWS else 0.0
                     if aside > 0:
@@ -213,8 +241,14 @@ def _acquire_when_steady(priority: int, deadline: Optional[float], text: str = "
     global _aside
     since = None
     while True:
-        if not _acquire_synth(priority, deadline):
-            break
+        try:
+            if not _acquire_synth(priority, deadline):
+                break
+        except NotWanted:
+            if since is not None:
+                with _SYNTH_COND:
+                    _aside -= 1
+            raise
         try:
             import picture_guard
             why = picture_guard.no_room()

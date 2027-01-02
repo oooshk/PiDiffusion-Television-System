@@ -45,6 +45,37 @@ Open a finished job to see how each video fared. **↻** tries one again, and **
 tries all that failed. A video that is private, for members only, or not shown in
 this country will only fail again.
 
+**If YouTube refuses**, the queue says so and stops asking. YouTube does this to a
+connection that has asked for a lot, and its message talks about signing in to show
+you're not a bot. Nothing is lost: your list waits, and is tried again by
+itself after 3 hours, then 6, 12 and 24 if the answer is still no. **Try now** asks
+sooner. To make it less likely, the station rests for 30 to 90 seconds between two
+videos from YouTube. Other sites aren't affected.
+
+### A YouTube login
+
+If YouTube keeps refusing, **YouTube login** under the queue lets the downloader sign
+in. **Use a spare account, not your main one:** YouTube can suspend an account that
+downloads, for a while or for good. A login doesn't always get round a refusal.
+
+YouTube won't take a name and password from a downloader, only a *cookies.txt* file
+from a browser that is signed in:
+
+1. On a computer, add a "cookies.txt" export add-on to the browser, and allow it in
+   private windows. An add-on like this can read your logins, so pick a well-known one.
+2. Open a new private window and sign in to YouTube with the spare account.
+3. In the same tab, go to `youtube.com/robots.txt`, then export the cookies for
+   youtube.com.
+4. Close the private window without pressing Sign out. Left open, it soon makes the
+   saved login stop working.
+5. Choose the file, or paste what is in it, and press **Save login**. Then delete the
+   file: anyone who has it can use the account.
+
+The login is kept on the station's machine, readable by the station alone. It goes only
+to YouTube, and is never shown again, logged, or put in a settings backup, so after
+moving to a new machine you put it in again. If YouTube ends it, the page says so and
+downloads carry on without one. **Remove login** deletes it.
+
 Downloading works the box hard. Leave big jobs for the small hours.
 
 ## Staged downloads

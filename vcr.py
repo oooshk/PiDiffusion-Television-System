@@ -337,6 +337,9 @@ def set_timer(channel: int, start: Any, end: Any, speed: Optional[str] = None,
         return {"error": "A timer has to name a channel"}
     if channel not in _channel_numbers():
         return {"error": f"There is no channel {channel}"}
+    import internet_tv
+    if internet_tv.on(channel):
+        return {"error": "An Internet TV channel can't be recorded"}
     sp = _norm_speed(speed)
 
     with _lock:

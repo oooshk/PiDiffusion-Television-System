@@ -562,9 +562,11 @@ def _editing_scheduler(for_write: bool = False):
 @app.route('/')
 def index():
     """Serve main web UI."""
+    from playout.clock_faces import FACES
     cfg = graphics.get_config()
     return render_template(
         'schedule_editor.html',
+        clock_faces=[(k, f.label) for k, f in FACES.items()],
         channel_name=cfg.get('channel_name') or 'Example Television',
         channel_short=cfg.get('channel_short') or 'ETV',
     )
@@ -2315,7 +2317,8 @@ def _trailers_view():
     """The page's whole picture of this channel's promo trailers."""
     import channels
     import promo_reels
-    from playout.promo_looks import LOOKS, MIX, PLAIN, family
+    from playout.promo_looks import MIX, PLAIN, every, family
+    looks = every()
     number = channels.editing_number()
     try:
         reels = promo_reels.overview(direct_player, number) if direct_player is not None else []
@@ -2325,8 +2328,8 @@ def _trailers_view():
     return {'channel': number, 'settings': promo_reels.settings(), 'reels': reels, 'making': promo_reels.making(),
             'making_here': promo_reels.making_for() == number, 'held': promo_reels.held(),
             'limits': {k: v[1:] for k, v in promo_reels.LIMITS.items()},
-            'looks': [[k, v['label']] for k, v in LOOKS.items()] + [[MIX, 'Mix them up: a different one each time']],
-            'mix': {k: (family(k) if k != PLAIN else []) for k in LOOKS},
+            'looks': [[k, v['label']] for k, v in looks.items()] + [[MIX, 'Mix them up: a different one each time']],
+            'mix': {k: (family(k) if k != PLAIN else []) for k in looks},
             'voices': [[v['id'], v['label']] for v in promo_reels.voices()]}
 
 
@@ -2403,6 +2406,92 @@ def api_promo_reel_clip(number, name):
     if p is None:
         abort(404)
     return send_file(str(p), mimetype='video/mp4', conditional=True)
+
+
+@app.route('/api/trailer-looks', methods=['GET'])
+def api_trailer_looks():
+    """This channel's own animated trailer designs (trailer_looks.py), and what one is made of."""
+    import promo_reels
+    import trailer_looks as tl
+    now = promo_reels.settings()
+    used = now['mix'] if now['look'] == 'mix' else [now['look']]
+    return jsonify({'looks': [{**d, 'used': d['id'] in used} for d in tl.designs()], 'starters': tl.STARTERS,
+                    # As pairs: an object's keys would be put in order of the alphabet.
+                    **{k: list(v.items()) for k, v in (('motions', tl.MOTIONS), ('grounds', tl.GROUNDS),
+                                                       ('arrivals', tl.ARRIVALS), ('colours', tl.COLOURS))},
+                    'fonts': producer.list_available_fonts(), 'pictures': producer.list_uploaded_images(),
+                    'logo': bool(promo_reels._logo()), 'trailers_on': now['enabled']})
+
+
+def _trailer_design(body):
+    """(the design sent, this channel's logo). ValueError, in words."""
+    import promo_reels
+    import trailer_looks as tl
+    d = tl.tidy({'name': 'Untitled', **{k: v for k, v in body.items() if v not in ('', None)}})
+    return d, d['logo'] or promo_reels._logo()
+
+
+@app.route('/api/trailer-looks', methods=['POST'])
+def api_save_trailer_look():
+    """Keep a design. Body: the design, with its id to change one that is there."""
+    import trailer_looks as tl
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify({'look': tl.save(body, body.get('id') or None)})
+    except ValueError as e:
+        return jsonify({'error': f'Not saved: {e}.'}), 400
+
+
+@app.route('/api/trailer-looks/<look>', methods=['DELETE'])
+def api_delete_trailer_look(look):
+    import trailer_looks as tl
+    try:
+        tl.delete(look)
+    except ValueError as e:
+        return jsonify({'error': f'Not deleted: {e}.'}), 400
+    return jsonify({'deleted': look})
+
+
+@app.route('/api/trailer-looks/stills', methods=['POST'])
+def api_trailer_look_stills():
+    """Four moments of a design, saved or not: {picture: a data address, warning}."""
+    import base64
+    import trailer_looks as tl
+    try:
+        d, logo = _trailer_design(request.get_json(silent=True) or {})
+        f = tl.sheet(d, logo)
+        return jsonify({'picture': 'data:image/jpeg;base64,' + base64.b64encode(f.read_bytes()).decode(),
+                        'warning': tl.hard_to_read(d) if logo else 'This channel has no logo yet. Its trailers stay plain until '
+                                                                   'it has one: see Presentation › Branding, or send one here.'})
+    except ValueError as e:
+        return jsonify({'error': f'{str(e)[:1].upper()}{str(e)[1:]}.'}), 400
+    except Exception:  # noqa: BLE001
+        logger.exception("A trailer design could not be drawn")
+        return jsonify({'error': 'It could not be drawn. The station log says why.'}), 500
+
+
+@app.route('/api/trailer-looks/film', methods=['POST'])
+def api_trailer_look_film():
+    """Make a short film of a design, in the background: {name, state}."""
+    import promo_reels
+    import trailer_looks as tl
+    try:
+        name, state = tl.start_film(*_trailer_design(request.get_json(silent=True) or {}), promo_reels._run)
+    except ValueError as e:
+        return jsonify({'error': f'{str(e)[:1].upper()}{str(e)[1:]}.'}), 400
+    return jsonify({'name': name, 'state': state})
+
+
+@app.route('/api/trailer-looks/film/<name>', methods=['GET'])
+def api_trailer_look_film_state(name):
+    """How it is getting on; with ?play=1, the film."""
+    import trailer_looks as tl
+    if not request.args.get('play'):
+        return jsonify({'name': name, 'state': tl.film_state(name)})
+    f = tl.film_file(name)
+    if f is None:
+        abort(404)
+    return send_file(str(f.resolve()), mimetype='video/mp4', conditional=True)
 
 
 @app.route('/api/advert-presets', methods=['GET'])
@@ -3392,6 +3481,10 @@ def api_get_teletext_config():
     # "music" source type, just whichever folder the user points one at.
     cfg['music_sources'] = list(media_scanner.sources.keys())
     cfg['default_music'] = bool(teletext_config.our_music())
+    # Any of them will do for the music, and the page says so when it is not one this channel draws from.
+    import channels
+    own = channels.sources_for()
+    cfg['music_not_ours'] = [] if own is None else [s for s in cfg['music_sources'] if s not in own]
     return jsonify(cfg)
 
 
@@ -3624,7 +3717,39 @@ def api_downloads_queue():
     """The whole download queue: waiting and running jobs in the order they'll
     run, then finished ones newest-first."""
     import download_queue
-    return jsonify({'jobs': download_queue.list_jobs()})
+    import youtube_login
+    return jsonify({'jobs': download_queue.list_jobs(), 'hold': download_queue.hold(),
+                    'login': youtube_login.public()})
+
+
+@app.route('/api/downloads/youtube-login', methods=['GET', 'POST', 'DELETE'])
+def api_downloads_youtube_login():
+    """Whether there is a YouTube login for downloads; put one in ({cookies}), or take it
+    away. What is in it is never sent back. See youtube_login.py."""
+    import download_queue
+    import youtube_login
+    if request.method == 'POST':
+        try:
+            youtube_login.save((request.get_json(silent=True) or {}).get('cookies'))
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        except OSError:
+            logger.exception("Could not save the YouTube login")
+            return jsonify({'error': 'It could not be saved'}), 500
+        # It may well be let in now: no need to wait out the last refusal.
+        return jsonify({**youtube_login.public(), 'trying': download_queue.go_now()})
+    if request.method == 'DELETE':
+        youtube_login.remove()
+    return jsonify(youtube_login.public())
+
+
+@app.route('/api/downloads/queue/go', methods=['POST'])
+def api_downloads_queue_go():
+    """Try YouTube again now, instead of when the wait after a refusal is over."""
+    import download_queue
+    if not download_queue.go_now():
+        return jsonify({'error': 'Nothing is being held back'}), 409
+    return jsonify({'status': 'trying'})
 
 
 @app.route('/api/downloads/queue/<int:job_id>', methods=['DELETE'])
@@ -4191,6 +4316,9 @@ def _week_builder(data: dict):
 
     from newsroom import desk as news_desk
     import channels
+    import internet_tv
+    if internet_tv.on():
+        raise _CannotBuild('An Internet TV channel has no week to build: it shows its feed all the time')
     if not any(availability.values()) and not news_desk.on(channels.editing_number()):
         raise _CannotBuild('No media sources configured', availability=availability)
 
@@ -4241,6 +4369,9 @@ def api_first_week(number):
         return jsonify({'error': f'No channel {number}'}), 404
     if request.method == 'GET':
         return jsonify(first_week.state(number))
+    import internet_tv
+    if internet_tv.on(number):
+        return jsonify({'error': 'An Internet TV channel has no week to build'}), 409
     if not first_week.is_new(number):
         return jsonify({'error': 'This channel has a week of its own already'}), 409
     build, why_not = None, ''
@@ -5306,8 +5437,9 @@ def api_channels():
     # channels.remove), so the UI hides its delete button rather than offering
     # an action that will only ever be refused.
     import channel_share
+    import internet_tv
     from newsroom import desk
-    listed = [{**c, 'default': channels.is_default(c['number']), 'dial': channel_share.host(c['number']), 'news': desk.on(c['number'])}
+    listed = [{**c, 'default': channels.is_default(c['number']), 'dial': channel_share.host(c['number']), 'news': desk.on(c['number']), 'internet': internet_tv.on(c['number'])}
               for c in channels.list_channels()]
     out = {'channels': listed, 'current': channels.current_number()}
     out['tuning'] = bool(getattr(direct_player, '_tuning', False))     # its picture is not up yet
@@ -5565,7 +5697,14 @@ def api_channels_add():
     starts from — everything except its schedule, its name and its logos (see
     channels._seed_fresh_config); omit it for a fresh install."""
     import channels
+    import internet_tv
     data = request.json or {}
+    feed = data.get('internet')         # a live feed in place of programmes: see internet_tv.py
+    if feed is not None:
+        try:
+            internet_tv.checked(feed)
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
     # `folders` was being dropped here while the dialog has always sent it, so
     # every folder ticked while ADDING a channel was silently discarded and the
     # channel came up with the whole source.
@@ -5575,6 +5714,12 @@ def api_channels_add():
                           clone_from=data.get('clone_from'), bring_back=data.get('bring_back') is True)
     if 'error' in result:
         return jsonify(result), 400
+    if feed is not None:
+        try:
+            return jsonify({**result, 'internet': internet_tv.save(result['channel']['number'], feed)})
+        except (OSError, ValueError) as e:
+            channels.remove(result['channel']['number'])
+            return jsonify({'error': f'The channel could not be kept: {e}'}), 400
 
     # Build the new channel's test card NOW, off the request and off playout.
     # It is a real-time encode (measured 4m57s at the old 300s length, ~30s
@@ -5620,6 +5765,43 @@ def api_channels_update(number):
         except Exception:  # noqa: BLE001
             pass
     return jsonify(result)
+
+
+@app.route('/api/channels/<int:number>/internet', methods=['GET', 'POST'])
+def api_channel_internet(number):
+    """An Internet TV channel's feed: {url, title, logo}. See internet_tv.py. A login in the
+    address is never sent back; sent as it was shown, the one that is kept stays."""
+    import channels
+    import internet_tv
+    if not channels.exists(number):
+        return jsonify({'error': f'No channel {number}'}), 404
+    if not internet_tv.on(number):
+        return jsonify({'error': 'This is not an Internet TV channel. Add a channel for the feed.'}), 409
+    if request.method == 'GET':
+        return jsonify(internet_tv.public(number))
+    try:
+        return jsonify(internet_tv.save(number, request.get_json(silent=True)))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+
+
+_feed_test = threading.Lock()
+
+
+@app.route('/api/internet-tv/test', methods=['POST'])
+def api_internet_tv_test():
+    """Try a feed's address before it is kept. Body: {url, channel?}."""
+    import internet_tv
+    sent = request.get_json(silent=True) or {}
+    number = sent.get('channel')
+    if not _feed_test.acquire(blocking=False):
+        return jsonify({'error': 'An address is being tried already. Wait for that one.'}), 409
+    try:
+        return jsonify(internet_tv.test(sent, number if isinstance(number, int) else None))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    finally:
+        _feed_test.release()
 
 
 @app.route('/api/channels/<int:number>/share', methods=['GET'])
@@ -6282,7 +6464,7 @@ def api_save_sequence():
     try:
         entry = saved_sequences.save_sequence(data.get('name'), data.get('steps') or [],
                                               use_at=data.get('use_at'), active=data.get('active'),
-                                              music=data.get('music'))
+                                              music=data.get('music'), announce=data.get('announce'))
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     return jsonify({'status': 'saved', 'sequence': entry})
@@ -6296,7 +6478,7 @@ def api_update_saved_sequence(seq_id):
     try:
         entry = saved_sequences.update_sequence(seq_id, data.get('name'), data.get('steps') or [],
                                                 use_at=data.get('use_at'), active=data.get('active'),
-                                                music=data.get('music'))
+                                                music=data.get('music'), announce=data.get('announce'))
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     if not entry:
@@ -6311,6 +6493,23 @@ def api_delete_saved_sequence(seq_id):
     return jsonify({'status': 'deleted'})
 
 
+@app.route('/api/standby', methods=['GET'])
+def api_standby():
+    """How this channel's standby junction is getting on, and what its announcer says if nobody has said."""
+    import channels
+    import standby
+    number = (channels.get() or {}).get('number')
+    return jsonify({'wanted': standby.wanted(number), 'made': standby.ready(number) is not None, 'lines': standby.LINES})
+
+
+@app.route('/api/standby/starter', methods=['POST'])
+def api_standby_starter():
+    """Make this channel a card and a sequence to start from."""
+    import channels
+    import standby
+    return jsonify({'sequence': standby.starter((channels.get() or {}).get('number'))})
+
+
 @app.route('/api/control/sequences/<seq_id>/run', methods=['POST'])
 def api_run_saved_sequence(seq_id):
     """Build a saved sequence's steps fresh and cut to it, held — the "run
@@ -6319,7 +6518,10 @@ def api_run_saved_sequence(seq_id):
     if not entry:
         return jsonify({'error': 'Not found'}), 404
     engine = direct_player
-    result = engine.run_sequence(entry['steps'], music=entry.get('music'))
+    if 'standby' in (entry.get('use_at') or []):
+        result = engine.show_standby()          # as it is made, with its countdown and its announcer
+    else:
+        result = engine.run_sequence(entry['steps'], music=entry.get('music'))
     if 'error' in result:
         return jsonify(result), 400
     return jsonify(result)
@@ -6361,6 +6563,10 @@ def _fire_control_button(entry: dict) -> dict:
             return engine.run_sequence([{'type': 'fade', 'seconds': 2}])
         if ref == 'closedown':
             return engine.run_sequence([{'type': 'closedown', 'minutes': 5}])
+        if ref == 'scramble':
+            return engine.scramble_now()
+        if ref == 'standby':
+            return engine.show_standby()
         if ref in ('channel_up', 'channel_down'):
             return engine.channel_step(1 if ref == 'channel_up' else -1)
         return {'error': f'Unknown action: {ref}'}
@@ -7457,6 +7663,30 @@ def api_picture_look():
                     'lines': list(picture_look.LINES), 'sliders': list(picture_look.SLIDERS)})
 
 
+@app.route('/api/scrambler', methods=['GET', 'POST'])
+def api_scrambler():
+    """When, and how, this channel is scrambled: see scrambler.py."""
+    import scrambler
+    if request.method == 'POST':
+        sent = request.get_json(silent=True)
+        if not isinstance(sent, dict):
+            return jsonify({'error': 'No settings were sent'}), 400
+        now = scrambler.save({**scrambler.load(), **sent})
+    else:
+        now = scrambler.load()
+    return jsonify({'settings': now, 'change': scrambler.CHANGE, 'air': scrambler.AIR, 'sound': scrambler.SOUND,
+                    'line': scrambler.LINE, 'shader': scrambler.SHADER.read_text()})
+
+
+@app.route('/api/control/scramble', methods=['POST'])
+def api_control_scramble():
+    """Scramble what is on for a few seconds, or clear it if it is scrambled now."""
+    if direct_player is None:
+        return jsonify({'error': 'No live playout'}), 400
+    result = direct_player.scramble_now()
+    return jsonify(result), 400 if 'error' in result else 200
+
+
 @app.route('/api/picture-look/shader', methods=['POST'])
 def api_picture_look_shader():
     """The shader for settings that are only being tried, for the page's preview."""
@@ -7731,18 +7961,41 @@ _SWR_PATHS = {                      # GET path -> prefix whose writes invalidate
     '/api/leaders': '/api/leaders',
     '/api/episodes/pending': '/api/episodes',
 }
+# The same whichever channel is asking: how big things are on the disk.
+_SWR_ONE_FOR_ALL = {'/api/storage/status', '/api/storage/disk-overview', '/api/cache-janitor/status'}
 _SWR_FRESH_SECS = 30.0
+_SWR_REST = 10                      # one that took a minute is good for ten
 _swr_cache: dict = {}               # key -> (time, body bytes, status, mimetype)
+_swr_took: dict = {}                # key -> seconds the last one took
+_swr_making: dict = {}              # key -> the lock of whoever is making it
 _swr_busy: set = set()
 _swr_lock = threading.Lock()
 
 
 def _swr_key(path, query, channel):
-    return (path, query or '', channel or '')
+    return (path, query or '', '' if path in _SWR_ONE_FOR_ALL else channel or '')
 
 
 def _swr_compute(path, query, channel):
-    """Run the real view in its own request context and keep what it returned."""
+    """Run the real view in its own request context and keep what it returned. Anyone who
+    asks for the same meanwhile waits for that one. Each used to start another: after a
+    restart every page load added two counts of the whole disk to those still going, and
+    with nine at once the picture stood still for a minute (2 January 2027)."""
+    key, asked = _swr_key(path, query, channel), time.time()
+    with _swr_lock:
+        making = _swr_making.setdefault(key, threading.Lock())
+    with making:
+        with _swr_lock:
+            entry = _swr_cache.get(key)
+        if entry is not None and entry[0] >= asked:
+            return entry
+        began = time.time()
+        entry = _swr_make(path, query, channel)
+        _swr_took[key] = entry[0] - began
+        return entry
+
+
+def _swr_make(path, query, channel):
     headers = {'X-Channel': channel} if channel else {}
     with app.test_request_context(path, query_string=query, headers=headers):
         _scope_request_to_channel()
@@ -7783,7 +8036,7 @@ def _swr_wrap(path, view):
         if hit is None:
             entry = _swr_compute(path, query, channel)   # first ever ask: wait for it
             return app.response_class(entry[1], status=entry[2], mimetype=entry[3])
-        if time.time() - hit[0] > _SWR_FRESH_SECS:
+        if time.time() - hit[0] > max(_SWR_FRESH_SECS, _SWR_REST * _swr_took.get(_swr_key(path, query, channel), 0)):
             _swr_refresh_bg(path, query, channel)
         return app.response_class(hit[1], status=hit[2], mimetype=hit[3])
     wrapped.__name__ = getattr(view, '__name__', 'swr_view')
@@ -7819,7 +8072,7 @@ def _swr_warm():
     except Exception:  # noqa: BLE001
         chans = ['']
     for path in _swr_endpoints:
-        for ch in chans:
+        for ch in chans[:1] if path in _SWR_ONE_FOR_ALL else chans:
             try:
                 _swr_compute(path, '', ch)
             except Exception:  # noqa: BLE001

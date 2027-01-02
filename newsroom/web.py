@@ -114,6 +114,7 @@ def clear():
     number = _number()
     gone = studio.clear(number)
     studio.ask(number)
+    studio.off_the_screen(number)
     return jsonify({"ok": True, "films": gone})
 
 

@@ -583,7 +583,7 @@ class NightlyRetry(unittest.TestCase):
                 return cls.current
         auto_schedule._last_failure.clear()
         with mock.patch.object(auto_schedule, "datetime", Clock), \
-             mock.patch("channels.load", return_value={"channels": [{"number": 1}]}), \
+             mock.patch("channels.load", return_value={"channels": [{"number": 1, "id": "main"}]}), \
              mock.patch("channels.set_editing"), mock.patch("channels.editing_number", return_value=1), \
              mock.patch.object(auto_schedule, "_special_days_pass"), \
              mock.patch.object(auto_schedule, "load_auto_generate_config", side_effect=lambda: cfg), \

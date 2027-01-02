@@ -90,7 +90,7 @@ class PlayoutTests(unittest.TestCase):
         self.p = mock.patch.object(clock_reel, "REEL_DIR", self.tmp)
         self.p.start()
 
-        def fake_build(t0, seconds, *face):
+        def fake_build(t0, seconds, *face, wanted=None):
             path = self.tmp / f"reel_{len(self.built)}.mp4"
             path.write_bytes(b"x")
             self.built.append((t0, seconds, face))

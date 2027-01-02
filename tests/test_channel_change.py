@@ -201,7 +201,8 @@ def test_the_new_picture_is_the_one_waited_for():
     p = held(False)
     p._switch_seq, p._NEW_PICTURE_MAX_SECONDS = 1, 0.3
     now = {"path": "/old.mkv", "time-pos": 50.0, "seeking": False}
-    p.mpv.get = now.get
+    p.mpv.get, p.mpv.feed_url = now.get, None
+    p.mpv.showing_last = lambda: dp.MpvIPC.showing_last(p.mpv)
     p.mpv.loads, p.mpv.last_file = 7, "/new.mkv"
     assert not p._new_picture_up(6, 1), "the old file is still the one playing"
     now["path"] = "/new.mkv"
@@ -280,3 +281,67 @@ def test_a_station_with_no_holding_card_keeps_its_blank(monkeypatch, tmp_path):
     assert p._sticky_holder_file("programme_junction")[0] == "/black.mp4" and p._holder_pick
     p._channel_number = 4
     assert p._holders.get(4) is None, "one channel's card is never another's"
+
+
+def test_a_test_card_is_never_waited_for_either(monkeypatch, tmp_path):
+    """Whizzbang's took 47 seconds, with Matinee's film still on the screen (2 January 2027)."""
+    go = threading.Event()
+    p = holder(monkeypatch, tmp_path, lambda *a, **k: None)
+    monkeypatch.setattr(p, "_testcard_file", lambda number=None: go.wait(5) and f"/bars-{number}.mp4", raising=False)
+    began = time.time()
+    f, what = p._sticky_holder_file("closedown")
+    assert f == "/black.mp4" and "blank" in what and time.time() - began < 4
+    assert p._holder_pick is None, "the blank is not kept to: the card is coming"
+    go.set()
+    p._testcard_jobs[3].join(2)
+    assert p._sticky_holder_file("closedown") == ("/bars-3.mp4", "test card") and p._holder_pick
+
+
+def late(monkeypatch, arrives, style="tune"):
+    """A change to a channel whose picture comes after `arrives` seconds, or never: what was on behind the
+    snow when it cleared."""
+    import channel_change, channels
+    p = changing()
+    p._switch_seq, p._NEW_PICTURE_MAX_SECONDS, p._MOVING_MAX_SECONDS = 0, 0.3, 0
+    p._CHANNEL_INTERLUDE_SECONDS, p._CHANNEL_BANNER_SECONDS, p._hold_files, p._hold_gen = 0, 0, None, 0
+    on, seen = {"path": "/old.mkv", "time-pos": 50.0, "seeking": False}, []
+    p.mpv.get, p.mpv.loads, p.mpv.last_file = on.get, 7, "/old.mkv"
+
+    def load(f, start=0.0):
+        p.mpv.last_file = on["path"] = f
+        p.mpv.loads += 1
+    p.mpv.loadfile = load
+    opaque = threading.Event()
+    opaque.set()
+    p._tuner = mock.Mock(opaque=opaque, IN=0)
+    p._tuner.land = lambda: seen.append(on["path"])
+
+    def hold(files, label=None, keep_picture=False):
+        p._hold_files, p._hold_label = files, label
+
+    def back():
+        p._hold_files = None
+        if arrives is not None:
+            threading.Timer(arrives, load, ["/new.mkv"]).start()
+        return {}
+    for name, f in (("hold", hold), ("return_to_schedule", back), ("_same_number", lambda n: False),
+                    ("_apply_channel", lambda c: setattr(p, "_channel_number", c["number"]))):
+        setattr(p, name, f)
+    for name in ("_tune_across", "_wait_old_channel_out", "_after_landing", "_show_channel_osd", "_hide_channel_osd", "_watch_channel_landed"):
+        setattr(p, name, lambda *a: None)
+    monkeypatch.setattr(channels, "get", lambda n: {"number": n, "name": "Whizzbang"})
+    monkeypatch.setattr(channel_change, "load", lambda: {"mode": style})
+    monkeypatch.setattr(dp, "_ensure_static_clip", lambda: "/snow.mp4")
+    monkeypatch.setattr(dp, "_ensure_blackout_clip", lambda s: "/black.mp4")
+    p.switch_channel(7)
+    until = time.time() + 5
+    while p._tuning and time.time() < until:
+        time.sleep(0.02)
+    time.sleep(0.1)
+    return seen
+
+
+def test_the_snow_never_clears_on_the_old_channel(monkeypatch):
+    assert late(monkeypatch, 0.1)[0] == "/new.mkv"
+    assert late(monkeypatch, 0.45)[0] == "/new.mkv", "late, and still waited for"
+    assert late(monkeypatch, None)[0] == "/black.mp4", "no picture at all, but not the old one"

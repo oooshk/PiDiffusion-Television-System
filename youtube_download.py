@@ -13,10 +13,15 @@ format that needs muxing.
 from __future__ import annotations
 
 import logging
+import random
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+from urllib.parse import urlsplit
+
+import youtube_login
 
 logger = logging.getLogger(__name__)
 
@@ -59,10 +64,57 @@ _BASE_YDL_OPTS = {
                "/bv*[vcodec^=avc1][height<=1080]+ba[ext=m4a]"
                "/best[ext=mp4]/bv*[height<=1080]+ba/best"),
     "merge_output_format": "mp4",
+    "sleep_interval_requests": 1,      # looking one video up takes several questions
     # No player_client override: yt-dlp's own default client set is what
     # works now (2026-12-09). Forcing "android" got storyboards only, and adding
     # "tv" made the whole extraction fail with "The page needs to be reloaded".
 }
+
+
+# YouTube stopped answering this connection on 2 January 2027 ("Sign in to
+# confirm you're not a bot", 429 Too Many Requests), two days after 274 videos
+# had been fetched one straight after the other. So there is a rest between two
+# videos from there, and a refusal is not asked about twice: see Refused.
+_REST_SECS = (30, 90)
+_REFUSED_RE = re.compile(r"not a bot|HTTP Error 429|Too Many Requests|rate-limited by YouTube", re.I)
+_last_youtube: Optional[float] = None      # time.monotonic() when it was last asked for one
+
+
+class Refused(Exception):
+    """YouTube will not answer this connection for now. It is not about the
+    video, so nothing else there is worth asking for either. `arrived` is how
+    many files had come before it."""
+    arrived = 0
+
+
+def is_youtube(url: str) -> bool:
+    try:
+        host = (urlsplit(url or "").hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == h or host.endswith("." + h) for h in ("youtube.com", "youtu.be", "youtube-nocookie.com"))
+
+
+def _asked_youtube() -> None:
+    global _last_youtube
+    _last_youtube = time.monotonic()
+
+
+def _rest(url: str, tick: Callable[[], bool], tell: Optional[Callable[[], None]] = None) -> None:
+    """Before a video from YouTube: wait until the last one is a little while
+    ago. `tick` is asked every second, and ends the wait by returning True or
+    by raising."""
+    if not is_youtube(url):
+        return
+    if _last_youtube is not None:
+        until = _last_youtube + random.uniform(*_REST_SECS)
+        if tell and until > time.monotonic():
+            tell()
+        while (left := until - time.monotonic()) > 0:
+            if tick():
+                return
+            time.sleep(min(1.0, left))
+    _asked_youtube()
 
 
 def _safe_staged_path(filename: str) -> Path:
@@ -273,10 +325,16 @@ class _ErrorLog:
     ignoreerrors on, a failed video was otherwise silent: the job came back
     "done" with nothing downloaded and the reason only as a bare stderr line in
     tvstation.log (live 2026-12-14 18:08: "ERROR: unable to download video
-    data: HTTP Error 403: Forbidden", and the staged list stayed empty)."""
+    data: HTTP Error 403: Forbidden", and the staged list stayed empty).
 
-    def __init__(self) -> None:
+    With `youtube`, being refused there stops yt-dlp at once: it would go on to
+    ask for every other video of a playlist."""
+
+    def __init__(self, youtube: bool = False) -> None:
         self.errors: List[str] = []
+        self.youtube = youtube
+        self.refused: Optional[str] = None
+        self.login: Optional[youtube_login.Lent] = None
 
     def debug(self, msg: str) -> None:
         pass
@@ -284,30 +342,59 @@ class _ErrorLog:
     info = debug
 
     def warning(self, msg: str) -> None:
-        pass
+        if self.login and "cookies are no longer valid" in str(msg):
+            self.login.ended = True
 
     def error(self, msg: str) -> None:
         msg = str(msg).replace("ERROR: ", "", 1).strip()
         self.errors.append(msg)
         logger.warning("yt-dlp: %s", msg)
+        if self.youtube and _REFUSED_RE.search(msg):
+            import yt_dlp
+            self.refused = msg
+            raise yt_dlp.utils.DownloadCancelled("refused by YouTube")
 
 
-def _run_with_retry(make_ydl, run, wanted, count_new) -> tuple:
+def _ydl(opts: Dict[str, Any], log: _ErrorLog):
+    """yt-dlp, signed in to YouTube if there is a login for it. No other site gets that."""
+    import yt_dlp
+    opts = {**opts, "logger": log}
+    log.login = youtube_login.lend() if log.youtube else None
+    if log.login:
+        opts["cookiefile"] = log.login.file
+    return yt_dlp.YoutubeDL(opts)
+
+
+def _pass(make_ydl, run, youtube: bool) -> tuple:
+    log = _ErrorLog(youtube)
+    try:
+        with make_ydl(log) as ydl:
+            info = run(ydl)
+    except Exception:
+        if not log.refused:
+            raise
+    finally:
+        if log.login:
+            log.login.give_back()
+    if log.refused:
+        raise Refused(log.refused)
+    return info, log
+
+
+def _run_with_retry(make_ydl, run, wanted, count_new, youtube: bool = False) -> tuple:
     """Run a download, and if it came up short with errors, run it ONCE more.
 
     YouTube often refuses the video data part-way through (HTTP 403 on a
     format URL that has gone stale); a fresh pass re-extracts the video and
     yt-dlp resumes its .part file rather than starting again. Files already
     finished are skipped by yt-dlp on the second pass. Returns (info, errors)
-    with only the errors still standing after the last pass."""
-    log = _ErrorLog()
-    with make_ydl(log) as ydl:
-        info = run(ydl)
+    with only the errors still standing after the last pass. Raises Refused, and
+    does not try again, when YouTube will not have this connection."""
+    info, log = _pass(make_ydl, run, youtube)
     if log.errors and count_new() < wanted():
         logger.info("Download came up short (%s) — trying once more", log.errors[-1])
-        log = _ErrorLog()
-        with make_ydl(log) as ydl:
-            info = run(ydl) or info
+        again, log = _pass(make_ydl, run, youtube)
+        info = again or info
     return info, log.errors
 
 
@@ -332,9 +419,22 @@ def download_url(url: str, progress: Optional[Callable[[Dict[str, Any]], None]] 
     target_dir.mkdir(parents=True, exist_ok=True)
     state: Dict[str, Any] = {"done": 0, "total": None, "current": None}
 
-    def _hook(d: Dict[str, Any]) -> None:
+    youtube = is_youtube(url)
+
+    def _tick() -> bool:
         if should_cancel and should_cancel():
             raise yt_dlp.utils.DownloadCancelled("cancelled by operator")
+        return False
+
+    def _resting() -> None:
+        if progress:
+            progress({"status": "resting", "current": None, "percent": "",
+                      "done": state["done"], "total": state["total"]})
+
+    def _hook(d: Dict[str, Any]) -> None:
+        _tick()
+        if youtube and d.get("status") == "finished":
+            _asked_youtube()
         if not progress:
             return
         if d.get("status") == "downloading":
@@ -372,15 +472,36 @@ def download_url(url: str, progress: Optional[Callable[[Dict[str, Any]], None]] 
     before = _media_names(target_dir)
     wanted = {"n": 1}
 
+    here = finished_ids_in(before)
+
+    def _each(info: Dict[str, Any], *, incomplete: Any = False) -> Optional[str]:
+        """Asked by yt-dlp about each video of a playlist before it looks it up."""
+        if incomplete is True and info.get("_type") in ("url", "url_transparent"):
+            if info.get("id") in here:
+                return "already in the folder"
+            _rest(url, _tick, _resting)
+        return None
+
+    if youtube:
+        ydl_opts["match_filter"] = _each
+
     def _run(ydl):
         got = ydl.extract_info(url, download=True)
         if got and got.get("_type") == "playlist":
             wanted["n"] = len(got.get("entries") or [])
         return got
 
-    info, errors = _run_with_retry(
-        lambda log: yt_dlp.YoutubeDL({**ydl_opts, "logger": log}), _run,
-        lambda: wanted["n"], lambda: len(_media_names(target_dir) - before))
+    _rest(url, _tick, _resting)
+    try:
+        info, errors = _run_with_retry(
+            lambda log: _ydl(ydl_opts, log), _run,
+            lambda: wanted["n"], lambda: len(_media_names(target_dir) - before), youtube)
+    except Refused as e:
+        got = sorted(_media_names(target_dir) - before)
+        if got:
+            tidy_pieces(got, (target_dir, STAGING_DIR))
+        e.arrived = len(got)
+        raise
     new_files = sorted(_media_names(target_dir) - before)
     if new_files:
         tidy_pieces(new_files, (target_dir, STAGING_DIR))
@@ -412,7 +533,8 @@ def download_urls(urls: List[str], progress: Optional[Callable[[Dict[str, Any]],
     "failed" or "skipped", and `should_skip(index)` lets one video be dropped —
     before it starts, or mid-download (its partial file stays, so fetching it
     again resumes) — while the rest carry on. `should_cancel` stops the whole
-    job, as in download_url."""
+    job, as in download_url. When YouTube refuses, the video in hand is reported
+    as "waiting" again and Refused is raised."""
     import yt_dlp
 
     target_dir = Path(dest_dir).expanduser().resolve() if (dest_dir or "").strip() else STAGING_DIR
@@ -464,9 +586,19 @@ def download_urls(urls: List[str], progress: Optional[Callable[[Dict[str, Any]],
     skipped = 0
     for i, url in enumerate(urls):
         state.update(index=i, current=None)
-        if should_cancel and should_cancel():
-            raise yt_dlp.utils.DownloadCancelled("cancelled by operator")
-        if should_skip and should_skip(i):
+
+        def _tick(_i=i) -> bool:
+            if should_cancel and should_cancel():
+                raise yt_dlp.utils.DownloadCancelled("cancelled by operator")
+            return bool(should_skip and should_skip(_i))
+
+        def _resting() -> None:
+            if progress:
+                progress({"status": "resting", "current": None, "percent": "",
+                          "done": state["done"], "total": state["total"]})
+        if not _tick():
+            _rest(url, _tick, _resting)
+        if _tick():
             item(i, "skipped")
             skipped += 1
             continue
@@ -477,15 +609,21 @@ def download_urls(urls: List[str], progress: Optional[Callable[[Dict[str, Any]],
         before = _media_names(target_dir)
         try:
             _info, errs = _run_with_retry(
-                lambda log: yt_dlp.YoutubeDL({**ydl_opts, "logger": log}),
+                lambda log: _ydl(ydl_opts, log),
                 lambda ydl, _u=url: ydl.download([_u]),
-                lambda: 1, lambda: len(_media_names(target_dir) - before))
+                lambda: 1, lambda: len(_media_names(target_dir) - before), is_youtube(url))
+        except Refused:
+            item(i, "waiting", title=state["current"])
+            raise
         except yt_dlp.utils.DownloadCancelled as e:
             if "skipped by operator" not in str(e):
                 raise
             item(i, "skipped", title=state["current"])
             skipped += 1
             continue
+        finally:
+            if is_youtube(url):
+                _asked_youtube()
         got = sorted(_media_names(target_dir) - before)
         state["done"] += 1
         if got or not errs:

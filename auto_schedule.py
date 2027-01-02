@@ -454,7 +454,10 @@ def _nightly_pass(media_scanner, shared_scheduler, scheduler_for) -> None:
         numbers = [c["number"] for c in channels.load()["channels"]]
     except Exception:  # noqa: BLE001 — an unconfigured station has exactly one
         numbers = [None]
+    import internet_tv
     for number in numbers:
+        if number is not None and internet_tv.on(number):
+            continue                    # a live feed has no week
         try:
             # Scope EVERYTHING to this channel for the duration: the config
             # resolvers, the source subset the generator draws from

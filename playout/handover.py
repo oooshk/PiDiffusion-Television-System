@@ -1,8 +1,8 @@
 """One station handing its channel number over to another: see channel_share.py.
 
-Between two that are both on the air: what is on finishes, the one going off says
-goodnight, and the next one's ident brings on its first programme at its listed
-time. No snow and no channel number: nobody has changed channel.
+Between two that are both on the air: what is on finishes, the one going off has its
+closedown and then says over its own ident goodbye and who is next, and the next one's
+ident brings on its first programme at its listed time. No snow and no channel number: nobody has changed channel.
 
 Overnight there is nothing to see. The number goes to the one that opens next a
 while before it does, so that its start-up is made and played in the usual way.
@@ -34,7 +34,7 @@ class HandoverMixin:
     _HANDOVER_WAIT_SECS = 900   # the most a programme may run over the change
     _came_on: Optional[Tuple[int, datetime]] = None     # put on a little before its turn
     _handed_into: Optional[Tuple[Any, int]] = None      # (day, start) of the programme its ident introduced
-    _next_on: Optional[Dict[str, Any]] = None           # {"key", "clip", "ready"}
+    _next_on: Optional[Dict[str, Any]] = None           # {"key", "clip", "ready", "farewell", "said"}
 
     # ------------------------------------------------------------ whose turn it is
     def _turn_over(self) -> Optional[Tuple[int, datetime]]:
@@ -114,24 +114,29 @@ class HandoverMixin:
             return False
         ident = self._next_ident(who, at)
         lasts = self._ident_lasts(ident)
-        goodbye = self._goodbye_steps(who)
-        says = sum(self._goodbye_secs(s) for s in goodbye)
+        goodbye, farewell = self._goodbye_steps(who), self._farewell_steps(who, ident)
+        last = sum(self._goodbye_secs(s) for s in farewell)
+        says = sum(self._goodbye_secs(s) for s in goodbye) + last
         now = _secs_now()
         after = next((_start(s) - now for s in slots[idx + 1:] if s.get("type") in self._PROG_TYPES), None)
         if after is not None and after < left - lasts - says - 60:
             return False                        # there is another programme before then
         live = lambda: not self._stop.is_set() and self._hold_files is None     # noqa: E731
         if left - lasts < says * 0.6:
-            goodbye, says = [], 0.0             # no time for it
+            goodbye, says = [], last            # no time for all of it
+            if left - lasts < last:
+                farewell, says = [], 0.0
         begins = self._today_secs(at - timedelta(seconds=lasts + says))
         # On time, whether or not the ident is finished: that is being made as this runs.
         # Only up to this one: what is listed after it is not to be announced.
         self._fill_slack_to(begins, slots[:idx + 1], idx)
-        if goodbye and live():
+        if farewell:
+            farewell = self._farewell_steps(who, ident)     # made by now, or there is none
+        if goodbye + farewell and live():
             self._closing_down = True
             try:
-                logger.info("Handing over: goodnight first (%.0fs)", says)
-                self._play_sign_off(goodbye, self._today_secs(at - timedelta(seconds=lasts)), "Goodnight")
+                logger.info("Handing over: goodbye first (%.0fs)", says)
+                self._play_sign_off(goodbye + farewell, self._today_secs(at - timedelta(seconds=lasts)), "Goodnight")
             finally:
                 self._closing_down = False
         if not live():
@@ -171,6 +176,19 @@ class HandoverMixin:
             logger.exception("Handing over without a goodnight")
             return []
 
+    def _farewell_steps(self, who: int, ident: Dict[str, Any]) -> List[dict]:
+        """"Goodbye from Kids. Coming up next, Living", over this station's own ident.
+        While it is being made there is a step without a path, to keep its place."""
+        import channel_share
+        if not channel_share.says_goodbye(self._channel_number, who):
+            return []
+        said, clip = ident.get("said"), ident.get("farewell")
+        if said is None or (said.is_set() and not clip):
+            return []
+        # Nothing to see after it: the last step is held until it is time.
+        return [{"type": "bumper", "path": clip, "title": "Goodbye", "voice": "off"},
+                {"type": "fade", "seconds": 0.5, "voice": "off"}] if clip or not said.is_set() else []
+
     def _goodbye_secs(self, step: dict) -> float:
         hold = step.get("hold")
         if isinstance(hold, (int, float)) and not isinstance(hold, bool) and hold > 0:
@@ -192,9 +210,10 @@ class HandoverMixin:
 
     def _make_next_ident(self, who: int, at: datetime) -> None:
         import channels
-        got: Dict[str, Any] = {"key": (who, at), "clip": None, "ready": threading.Event()}
+        got: Dict[str, Any] = {"key": (who, at), "clip": None, "ready": threading.Event(),
+                               "farewell": None, "said": threading.Event()}
         self._next_on = got
-        view = self._as_station(who)
+        view, me = self._as_station(who), self._channel_number
 
         def make() -> None:
             try:
@@ -209,7 +228,30 @@ class HandoverMixin:
                 logger.exception("Handing over: the next station's ident could not be made")
             finally:
                 got["ready"].set()
+            try:
+                with channels.scoped(me):
+                    got["farewell"] = self._make_farewell(me, who)
+            except Exception:  # noqa: BLE001
+                logger.exception("Handing over: the goodbye could not be made")
+            finally:
+                got["said"].set()
         threading.Thread(target=make, daemon=True, name="handover-ident").start()
+
+    def _make_farewell(self, me: int, who: int) -> Optional[str]:
+        """This station's ident with its announcer handing over by name, or None."""
+        import channel_share
+        import channels
+        from playout.continuity_script import handover_line
+        if not channel_share.says_goodbye(me, who):
+            return None
+        ident = self._ident_file()
+        text = handover_line((channels.get(who) or {}).get("name") or "")
+        clip = self._clip_with_voiceover(ident, text, ident=True) if ident and text else None
+        if not clip or clip == ident:           # nothing could be said
+            return None
+        logger.info("Handing over: %s", text)
+        self._log_vo("handover", text)
+        return clip
 
     def _as_station(self, number: int) -> Any:
         """This player as it would be on another station: a copy, to make things with."""

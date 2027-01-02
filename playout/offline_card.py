@@ -68,18 +68,18 @@ def card_path(channel_name: str, lines: Sequence[str]) -> Path:
     return _CARD_DIR / f"offline_{key}.mp4"
 
 
+def wording(channel_name: str, detail: Optional[str] = None) -> list:
+    return [channel_name.upper(), "SERVICE INTERRUPTED", detail or "The programme library is unavailable",
+            "Normal service will be resumed as soon as possible"]
+
+
 def ensure_offline_card(channel_name: Optional[str] = None,
                         detail: Optional[str] = None) -> Optional[str]:
     """Path to a looping "library unavailable" caption, building it if needed.
     Returns None only if ffmpeg itself can't produce it, in which case the
     caller has bigger problems and should fall back to black."""
     channel_name = channel_name or station_identity.name()
-    lines = [
-        channel_name.upper(),
-        "SERVICE INTERRUPTED",
-        detail or "The programme library is unavailable",
-        "Normal service will be resumed as soon as possible",
-    ]
+    lines = wording(channel_name, detail)
     out = card_path(channel_name, lines)
     try:
         if out.exists():
@@ -133,5 +133,5 @@ def ensure_offline_card(channel_name: Optional[str] = None,
         tmp.unlink(missing_ok=True)
         return None
     tmp.replace(out)
-    logger.info("Built the library-unavailable caption: %s", out)
+    logger.info("Built the caption \"%s\": %s", lines[2], out)
     return str(out)

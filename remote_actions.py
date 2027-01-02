@@ -62,6 +62,7 @@ ACTIONS = {
     # filler, a programme — to stop it ever being picked again. The first
     # press only asks, on screen; see DirectPlayout.switch_off_press.
     "switch_off": ("POST", "/api/control/switch-off", {}),
+    "scramble": ("POST", "/api/control/scramble", {}),
     # GUIDE. The on-screen grid of every channel against a clock — see
     # playout/epg.py. A toggle, like Text: up on one press, back to the
     # picture on the next.
@@ -179,6 +180,7 @@ _CATALOGUE: list = [
         ("info", "Info banner"),
         ("switch_off", "Switch off what is on screen (press twice)"),
         ("now_next", "Now and next"),
+        ("scramble", "Scramble the picture for a few seconds"),
         ("select", "OK / select"),
     ]),
     ("Channel and sound", [

@@ -196,10 +196,10 @@ class ABuiltDay(Station):
         self.share(EVENING)
         slots = self.span(self.day(7))
         away = [x for x in slots if x[2].get("away")]
-        self.assertEqual([(a, b, s["title"], s["away"]["at"]) for a, b, s in away], [(1079, 1440, "Living", 1080)])
+        self.assertEqual([(a, b, s["title"], s["away"]["at"]) for a, b, s in away], [(1078, 1440, "Living", 1080)])
         real = [x for x in slots if x[2]["type"] == "programs"]
         self.assertEqual(real[0][0], 360)
-        self.assertLessEqual(max(b for _a, b, _s in real), 1079)
+        self.assertLessEqual(max(b for _a, b, _s in real), 1078)
         self.assertGreater(max(b for _a, b, _s in real), 1040)
         self.assertEqual(slots[-1][1], 1440 + 360)
 
@@ -315,6 +315,69 @@ class HandingOver(Station):
         p = self.player()
         p._hand_over_after(self.SLOTS, 0)
         self.assertEqual([x[0] for x in p.said], ["fill", "/ident8"])
+
+    def handing(self, p, farewell="/farewell7", ready=True):
+        said = threading.Event()
+        if ready:
+            said.set()
+        p._make_next_ident = lambda who, at: setattr(p, "_next_on", {
+            "key": (who, at), "clip": f"/ident{who}", "ready": mock.Mock(), "farewell": farewell, "said": said})
+        real = p._play_sign_off
+
+        def sign(steps, until, name, *a):
+            p.steps = steps
+            real(steps, until, name)
+        p._play_sign_off = sign
+        return said
+
+    def test_the_last_words_are_who_is_next_over_its_own_ident(self):
+        self.share(EVENING)
+        p = self.player()
+        self.handing(p)
+        self.assertTrue(p._hand_over_after(self.SLOTS, 0))
+        self.assertEqual([(s["type"], s.get("path")) for s in p.steps],
+                         [("card", None), ("fade", None), ("bumper", "/farewell7"), ("fade", None)])
+        six = 18 * 3600
+        self.assertEqual((p.said[1][2], p.said[-1]), (six - 20, ("/ident8", 8)))
+        self.assertEqual(self.now, MON + timedelta(hours=18))
+
+    def test_with_no_time_for_a_closedown_it_is_only_that(self):
+        self.share(EVENING)
+        self.now = MON + timedelta(hours=17, minutes=59, seconds=15)
+        p = self.player()
+        self.handing(p)
+        self.assertTrue(p._hand_over_after(self.SLOTS, 0))
+        self.assertEqual([s["type"] for s in p.steps], ["bumper", "fade"])
+        self.assertEqual(p.said[-1], ("/ident8", 8))
+
+    def test_one_that_could_not_be_made_is_left_out(self):
+        self.share(EVENING)
+        p = self.player()
+        said = self.handing(p, farewell=None, ready=False)
+        fill = p._fill_slack_to
+        p._fill_slack_to = lambda *a, **k: (fill(*a, **k), said.set())
+        self.assertTrue(p._hand_over_after(self.SLOTS, 0))
+        self.assertEqual([s["type"] for s in p.steps], ["card", "fade"])
+
+    def test_it_is_said_in_this_stations_name_and_not_if_goodbyes_are_off(self):
+        import station_identity
+        from playout import continuity_script
+        self.share(EVENING)
+        p = self.player()
+        p._ident_file, p._log_vo = (lambda: "/mine.mp4"), mock.Mock()
+        p._clip_with_voiceover = mock.Mock(return_value="/spoken.mp4")
+        with mock.patch.object(station_identity, "name", lambda: "Kids"):
+            self.assertEqual(p._make_farewell(7, 8), "/spoken.mp4")
+            clip, text = p._clip_with_voiceover.call_args[0]
+            self.assertEqual(clip, "/mine.mp4")
+            self.assertTrue("Kids" in text and "Living" in text and "{" not in text, text)
+            for line in continuity_script._HANDOVER:
+                self.assertTrue("{next}" in line and "Example Television" in line, line)
+            p._clip_with_voiceover.return_value = "/mine.mp4"       # no voice to be had
+            self.assertIsNone(p._make_farewell(7, 8))
+        self.share(EVENING, goodbye=False)
+        self.assertIsNone(p._make_farewell(7, 8))
+        self.assertEqual(p._farewell_steps(8, {"farewell": "/x", "said": threading.Event()}), [])
 
     def test_not_while_there_is_another_programme_to_come(self):
         self.share(EVENING)

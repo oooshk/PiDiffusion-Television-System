@@ -322,7 +322,10 @@ def trying(changes: Dict[str, Any]):
 
 
 def enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
-    """Whether this channel has a teletext service at all."""
+    """Whether this channel has a teletext service at all. Internet TV has none of its own."""
+    import internet_tv
+    if internet_tv.on():
+        return False
     return (cfg or load_teletext_config()).get("enabled", True) is not False
 
 

@@ -358,20 +358,34 @@ def _clean_music(music) -> Dict[str, Any]:
             "enabled": bool(music.get("enabled", True))}
 
 
+def _for_standby(steps: List[Dict[str, Any]], use_at: List[str], announce: Any) -> Dict[str, Any]:
+    """What only a standby has: an announcer now and then. It can't have every kind of step (see standby.py)."""
+    if "standby" not in use_at:
+        return {}
+    import standby
+    wrong = standby.unsuitable(normalise_steps(steps))
+    if wrong:
+        raise ValueError(wrong)
+    said = standby.clean_announce(announce)
+    return {"announce": said} if said else {}
+
+
 def save_sequence(name: str, steps: List[Dict[str, Any]],
                   use_at: Optional[List[str]] = None,
                   active: Optional[Dict[str, Any]] = None,
-                  music: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                  music: Optional[Dict[str, Any]] = None,
+                  announce: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     name = (name or "").strip()
     if not name:
         raise ValueError("Missing name")
     if not steps:
         raise ValueError("No steps")
     ua, act = _clean_sched(use_at, active)
+    spoken = _for_standby(steps, ua, announce)
     items = _load()
     entry = {"id": uuid.uuid4().hex[:12], "name": name,
              "steps": normalise_steps(steps),
-             "use_at": ua, "active": act, "music": _clean_music(music)}
+             "use_at": ua, "active": act, "music": _clean_music(music), **spoken}
     items.append(entry)
     _save(items)
     return entry
@@ -380,7 +394,8 @@ def save_sequence(name: str, steps: List[Dict[str, Any]],
 def update_sequence(seq_id: str, name: str, steps: List[Dict[str, Any]],
                     use_at: Optional[List[str]] = None,
                     active: Optional[Dict[str, Any]] = None,
-                    music: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                    music: Optional[Dict[str, Any]] = None,
+                    announce: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Overwrite an existing saved sequence's name + steps + schedule IN PLACE
     (same id). Returns the updated entry, or None if no sequence has that id."""
     name = (name or "").strip()
@@ -389,6 +404,7 @@ def update_sequence(seq_id: str, name: str, steps: List[Dict[str, Any]],
     if not steps:
         raise ValueError("No steps")
     ua, act = _clean_sched(use_at, active)
+    spoken = _for_standby(steps, ua, announce)
     items = _load()
     for entry in items:
         if entry.get("id") == seq_id:
@@ -397,6 +413,8 @@ def update_sequence(seq_id: str, name: str, steps: List[Dict[str, Any]],
             entry["use_at"] = ua
             entry["active"] = act
             entry["music"] = _clean_music(music)
+            entry.pop("announce", None)
+            entry.update(spoken)
             _save(items)
             return entry
     return None
@@ -417,12 +435,13 @@ def delete_sequence(seq_id: str) -> bool:
 # junction-role + daypart-binding indirection.
 from datetime import datetime  # noqa: E402
 
-MOMENTS = ("break", "programme_junction", "closedown", "startup")
+MOMENTS = ("break", "programme_junction", "closedown", "startup", "standby")
 MOMENT_LABELS = {
     "break": "Mid-programme break",
     "programme_junction": "Between programmes",
     "closedown": "Closedown (overnight sign-off)",
     "startup": "Start of day (pre-transmission)",
+    "standby": "Standby or breakdown",
 }
 
 

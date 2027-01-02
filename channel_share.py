@@ -316,6 +316,9 @@ def put(number: int, raw: Any) -> Dict[str, Any]:
                 to = next((c for c in reg["channels"] if c["number"] == dial), None)
                 if to is None or to is me:
                     return {"error": "Choose the channel it is to share"}
+                import internet_tv
+                if internet_tv.on(number) or internet_tv.on(dial):
+                    return {"error": "An Internet TV channel has a number to itself: there is no programme to change over at"}
                 if to.get("shares"):
                     return {"error": f"{to['name']} is itself a guest on another channel"}
                 if guests(number):

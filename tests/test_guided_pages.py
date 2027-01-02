@@ -51,7 +51,7 @@ class Music(unittest.TestCase):
     sequence used to drop it."""
     def test_the_music_it_came_with_is_kept(self):
         body = SCRIPT[SCRIPT.index("const SEQ_OWN_MUSIC"):SCRIPT.index("let _seqMusicFilled")]
-        keep = SCRIPT[SCRIPT.index("    const own = src &&"):SCRIPT.index("    return { use_at, active, music };")]
+        keep = SCRIPT[SCRIPT.index("    const own = src &&"):SCRIPT.index("    const announce = use_at.includes")]
         js = """
         class Option { constructor(t, v) { this.text = t; this.value = v; this.dataset = {}; } remove() { src.options = src.options.filter(o => o !== this); } }
         const pick = () => ({ options: [new Option('None', '')], value: '', innerHTML: '', add(o, at) { this.options.splice(at ?? 99, 0, o); }, appendChild(o) { this.options.push(o); },
@@ -59,7 +59,7 @@ class Music(unittest.TestCase):
             querySelector(q) { return this.options.find(o => q.includes(`"${o.value}"`) && o.value); } });
         const src = pick(), trk = pick(), vol = { value: -12 }, other = { value: '', _wired: true };
         const document = { getElementById: id => ({ seqMusicSource: src, seqMusicTrack: trk, seqMusicVol: vol })[id] || other, querySelectorAll: () => [] };
-        vol._wired = true; const initSeqSchedule = () => {};
+        vol._wired = true; const initSeqSchedule = () => {}, seqShowStandby = () => {};
         """ + body + "\nconst read = () => {" + keep + """ return music; };
         setSeqSchedule({ music: { source: '', path: '/a/startup.m4a', volume_db: -6 } }); const a = read();
         setSeqSchedule({ music: {} }); const b = read();

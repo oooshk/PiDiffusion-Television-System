@@ -22,7 +22,7 @@ import time
 import wave
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from . import aloud, clips, desk, looks, weather
 
@@ -620,20 +620,27 @@ def _card(number: int, title: str, under: str = "") -> Dict[str, Any]:
 
 def _brief(number: int, stories: List[Dict[str, Any]], room: float, cfg: Dict[str, Any], who: List[Dict[str, str]], first: int = 0, record: bool = True) -> Optional[Dict[str, Any]]:
     """As many of the stories as there is time for in `room` seconds, each on a page while its
-    summary is read; None if that is none. A voice that takes minutes over a line does not
+    headline and summary are read; None if that is none. A voice that takes minutes over a line does not
     read them, and they are up for as long as it takes to read them oneself."""
     from .pages import held
     rows, voices, said, secs = [], [], [], 0.0
     for i, s in enumerate(stories):
         r = {"section": s["section_title"], "head": (s.get("script") or desk.plain(s))["head"], "text": (s.get("text") or "")[:330]}
-        reader, text = who[(first + i) % len(who)] if cfg.get("together") else who[0], desk.plain(s)["read"]
-        v = read(number, text, reader, cfg["rate"], record) if reader["provider"] == "piper" else None
-        r["secs"] = math.ceil(max(9.0, 0.7 + length(v) + 1.3) * 25) / 25 if v else held(r)
+        reader = who[(first + i) % len(who)] if cfg.get("together") else who[0]
+        lines, at = [], 0.7
+        for text in desk.in_brief(s) if reader["provider"] == "piper" else []:
+            v = read(number, text, reader, cfg["rate"], record)
+            if not v:
+                lines = []                              # all of it or none
+                break
+            lines.append((str(v), at, at + length(v), text))
+            at += length(v) + 0.5
+        r["secs"] = math.ceil(max(9.0, lines[-1][2] + 1.3) * 25) / 25 if lines else held(r)
         if secs + r["secs"] > room:
             break
-        if v:
-            voices.append({"path": str(v), "at": round(secs + 0.7, 2)})
-            said.append([round(secs + 0.7, 2), round(secs + 0.7 + length(v), 2), text])
+        for v, a, b, text in lines:
+            voices.append({"path": v, "at": round(secs + a, 2)})
+            said.append([round(secs + a, 2), round(secs + b, 2), text])
         rows.append(r)
         secs = round(secs + r["secs"], 2)
     if not rows:
@@ -644,8 +651,10 @@ def _brief(number: int, stories: List[Dict[str, Any]], room: float, cfg: Dict[st
 def plan(need: float, opening: List[Dict[str, Any]], sections: List[List[Dict[str, Any]]], closing: List[Dict[str, Any]], recap: Optional[Dict[str, Any]],
          brief: Callable[[float], Optional[Dict[str, Any]]]) -> Tuple[List[Dict[str, Any]], float]:
     """A half hour of `need` seconds: the opening, each section, the closing (the weather), and
-    news in brief to fit. When there are few reports there is some of that after every section
-    as well; only after a good deal of it are the headlines and the reports gone over again.
+    some news in brief. When there are few reports there is more of that, after every other
+    section or every one; what is left is filled by going over the headlines and the reports again, with
+    never two lots in brief together: there were eight in one half hour, four in a row (2
+    January 2027). Only with hardly a report to show is it filled with them.
     Returns it and what is left at the end, for the countdown."""
     out, t = list(opening), sum(p["secs"] for p in opening)
     shortest, longest = COUNT
@@ -673,22 +682,23 @@ def plan(need: float, opening: List[Dict[str, Any]], sections: List[List[Dict[st
             add([b])
             return True
         return False
-    few = sum(p["secs"] for sec in sections for p in sec) < 0.6 * room()
-    for sec in sections:
+    have = sum(p["secs"] for sec in sections for p in sec) / max(1.0, room())
+    for i, sec in enumerate(sections):
         report(sec)
-        if few:
+        if have < 0.3 or have < 0.6 and i % 2:
             in_brief()
-    if not few or not sections:
+    if have >= 0.6 or len(sections) < 2:
         in_brief()
     left, kept = kept, 0.0
     out.extend(closing)
     t += left
-    since = t - AGAIN / 2
+    since, due = t - AGAIN / 2, False
     while need - t > longest:
         began = t
-        if t - since < AGAIN and in_brief():
+        if (t - since < AGAIN if have < SCARCE else due) and in_brief():
+            due = False
             continue
-        since = t
+        since, due = t, True
         if recap and recap["secs"] <= room():
             add([recap])
         for sec in sections:
@@ -698,6 +708,7 @@ def plan(need: float, opening: List[Dict[str, Any]], sections: List[List[Dict[st
     return out, need - t
 
 
+SCARCE = 0.12                               # with reports for less of a half hour than this, it is filled with news in brief
 _TO_DRAW = 12 * 60                          # kept for drawing it once everything is recorded
 _LATEST_REPORT = 15 * 60                    # a headline's report is not begun later than this before the half hour: it takes a Pi three minutes
 
@@ -792,14 +803,16 @@ def edition(number: int, when: datetime, need: float, n_breaks: int, then: Optio
     told = {s["id"] for s in read_out}
     silent = [s for s in stories + desk.others(number, stories, cfg) if s["id"] not in told] + [s for s in read_out if s not in chosen]
     silent.sort(key=lambda s: desk.is_old(s, cfg))
-    silent, at = silent or read_out, 0
+    silent, at = next(x for x in ([s for s in silent if not desk.light(s, cfg)], [s for s in read_out if not desk.light(s, cfg)], silent, read_out, stories) if x), 0
 
     def record() -> bool:
         return (when - (now or datetime.now())).total_seconds() > _TO_DRAW
 
+    each = min(5 if sum(f["secs"] for sec in sections for f in sec) < SCARCE * room else 3, len(silent))
+
     def brief(room: float) -> Optional[Dict[str, Any]]:
         nonlocal at
-        b = None if stop() else _brief(number, [silent[(at + i) % len(silent)] for i in range(min(5, len(silent)))], room, cfg, who, at, record())
+        b = None if stop() else _brief(number, [silent[(at + i) % len(silent)] for i in range(each)], room, cfg, who, at, record())
         at += len(b["spec"]["stories"]) if b else 0
         return b
     pieces, left = plan(need, opening, sections, closing, _piece(number, recap, "Headlines", _seated(recap)) if recap else None, brief)
@@ -878,8 +891,9 @@ def due(number: int, now: datetime, held: Optional[datetime] = None) -> Optional
 
 def is_cards(number: int, path: Any) -> bool:
     """Is this file the cards a channel shows when it has no news?"""
+    import standby
     f = Path(str(path or ""))
-    return f.name == "cards.mkv" and f.parent.name == desk.home(number).name or f.name == "holding.mkv" and f.parent.name == READY.name
+    return standby.is_one(f) or f.name == "cards.mkv" and f.parent.name == desk.home(number).name or f.name == "holding.mkv" and f.parent.name == READY.name
 
 
 def _clock(when: datetime, need: float) -> str:
@@ -900,6 +914,11 @@ def _join(number: int, when: datetime, pieces: List[Dict[str, Any]], breaks: Lis
     import channels
     import continuity_tts as tts
     watched = channels.current_number() == number
+    on = _goes_on(pieces, breaks)
+    for i, p in enumerate(pieces):                          # how the music under it ends
+        what = "on" if i + 1 in on else "fade" if p["spec"]["kind"] == "brief" else ""
+        if what and "path" not in p and p["spec"]["kind"] in _BEDDED:
+            p["spec"] = {**p["spec"], "ends": what}
     try:
         for i, p in enumerate(pieces):
             if "path" not in p:
@@ -915,7 +934,7 @@ def _join(number: int, when: datetime, pieces: List[Dict[str, Any]], breaks: Lis
             tts.news_turn(0)
     out, listed = folder / f"{stem(when)}.mkv", folder / f".{stem(when)}.txt"
     part = folder / f".part-{out.name}"
-    listed.write_text("".join(f"file '{Path(p['path']).resolve()}'\n" for p in pieces))
+    listed.write_text("".join(f"file '{Path(f).resolve()}'\n" for f in _run_on(number, pieces, on)))
     try:
         r = _run(["ionice", "-c3", "ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listed), "-map", "0", "-c", "copy", str(part)], 900)
     finally:
@@ -951,6 +970,44 @@ def _join(number: int, when: datetime, pieces: List[Dict[str, Any]], breaks: Lis
     if not elsewhere:
         _stand_by(number, out)
     return ed
+
+
+_BEDDED = ("heads", "brief")                 # what has music under it all through
+
+
+def _goes_on(pieces: List[Dict[str, Any]], breaks: List[float]) -> Set[int]:
+    """Which pieces are reports that come straight after the headlines or news in brief, with no
+    adverts between."""
+    out, t = set(), 0.0
+    for i, (p, after) in enumerate(zip(pieces, pieces[1:]), 1):
+        t += p["secs"]
+        if p["spec"]["kind"] in _BEDDED and after["spec"]["kind"] == "story" and not any(abs(t - b) < 0.1 for b in breaks):
+            out.add(i)
+    return out
+
+
+def _run_on(number: int, pieces: List[Dict[str, Any]], on: Set[int]) -> List[str]:
+    """The film of each piece; of those of `on`, one with the music of what was before going
+    away under it. The plain one will do if that fails."""
+    out = [str(p["path"]) for p in pieces]
+    for i in sorted(on):
+        p, after = pieces[i - 1], pieces[i]
+        spec = {"of": str(Path(after["path"]).resolve()), "kind": p["spec"]["kind"], "from": round(p["secs"], 2), **{k: v for k, v in _name(number).items() if k == "look"}}
+        f = film(number, spec)
+        try:
+            if f.exists():
+                os.utime(f)
+            else:
+                told = f.with_suffix(".json")
+                told.write_text(json.dumps(spec))
+                r = _run([sys.executable, "-m", "newsroom.draw", str(told), str(f)], 120)
+                told.unlink(missing_ok=True)
+                if r.returncode != 0 or not f.exists():
+                    raise RuntimeError((r.stderr or "")[-200:])
+            out[i] = str(f)
+        except Exception as e:  # noqa: BLE001 - it only ends less gently
+            logger.warning("News: the music could not go on under %r: %s", after["title"][:50], e)
+    return out
 
 
 def _silent(film: Path, secs: List[float]) -> float:
@@ -1017,7 +1074,12 @@ def standby(number: int) -> Path:
 
 def cards(number: int) -> Optional[Path]:
     """What a news channel shows when it has no news: a file that is never put in place of
-    another, as news.mkv is. The player ends a programme whose file has changed under it."""
+    another, as news.mkv is. The player ends a programme whose file has changed under it.
+    The channel's own standby junction (standby.py), if somebody has made it one."""
+    import standby
+    own = standby.ready(number)
+    if own:
+        return own
     f, news = desk.home(number) / "cards.mkv", desk.home(number) / "news.mkv"
     if f.exists():
         return f.resolve()
@@ -1079,8 +1141,10 @@ def tidy(number: int, now: Optional[float] = None) -> None:
 def clear(number: int, now: Optional[datetime] = None) -> int:
     """Throw out all the news a channel has made and gathered, and start again. How many reports
     went. What the owner made or chose is kept: the settings, their own stories and their films.
-    So is the half hour that is on, with what it is made of, or there would be nothing to see
-    until the first new one. Only names made here are touched, as in tidy()."""
+    So is the half hour that is on, with what it is made of, for the player has it open: but it is
+    not shown again ("cleared"), and the cards are up until there is new news. It was left to
+    finish, and then put on again as the latest there was, and the clearing out looked not to
+    have worked (2 January 2027). Only names made here are touched, as in tidy()."""
     home, start = desk.home(number), stem(now or datetime.now())
     eds = editions(number)
     on = next((e for e in eds if e["at"] <= start), None)
@@ -1098,6 +1162,7 @@ def clear(number: int, now: Optional[datetime] = None) -> int:
                 f.unlink(missing_ok=True)
                 gone += what == "films"
     if on:
+        desk._write(home / "editions" / f"{on['at']}.json", {**on, "cleared": True})
         _stand_by(number, Path(on["file"]))
     _making.pop(number, None)
     logger.info("News: channel %s was cleared out: %d films", number, gone)
@@ -1120,23 +1185,21 @@ def tick(number: int, now: datetime, on_air: bool, stop: Callable[[], bool] = la
         return True
     # The next half hour, when it is nearly due; the one on now, if it has none of its own.
     eds = editions(number)
-    done = {e["at"] for e in eds}
-    old = not eds or time.time() - eds[0]["made"] > 3 * 3600      # kept fresh for whoever turns over to it
+    done, news = {e["at"] for e in eds}, [e for e in eds if not e.get("cleared")]
+    old = not news or time.time() - news[0]["made"] > 3 * 3600      # kept fresh for whoever turns over to it
     soon = now + timedelta(seconds=_ROOM_TO_START[cfg["fresh"]])
     for slot in wheel.news_slots(number, now):
         if (slot["ends"] > now + timedelta(minutes=10) and slot["at"] <= soon and stem(slot["at"]) not in done and (on_air or cfg["always"] or old or carry.wanted(number, slot["at"], now))
-                and (slot["at"] > now or not done)):
+                and (slot["at"] > now or not news)):
             _say(number, f"Putting together the {slot['at']:%H:%M} news")
-            was = next((e for e in eds if e["at"] == stem(slot["at"].replace(minute=0))), None) if is_repeat(slot["at"], cfg) else None
+            was = next((e for e in news if e["at"] == stem(slot["at"].replace(minute=0))), None) if is_repeat(slot["at"], cfg) else None
             if was and repeat(number, was, slot["at"], slot["need"], slot["breaks"], slot["then"], stop):
                 return True
             if was and stop():
                 return False
             return edition(number, slot["at"], slot["need"], slot["breaks"], slot["then"], stop) is not None
     who = newsreaders(cfg)
-    todo = order(number, cfg)
-    lead = desk.leads(todo, cfg)
-    for s in lead + [s for s in todo if s not in lead]:
+    for s in desk.to_film(order(number, cfg), cfg):
         if stop():
             return False
         if not made(number, s) or s["film"].get("of") != _wanted(s, cfg, who, _name(number)):
@@ -1163,9 +1226,25 @@ def in_turn(numbers: List[int], watched: int, run: int, last: Dict[int, int]) ->
     return others + mine if run >= _TURN else mine + others
 
 
+_player: Callable[[], Any] = lambda: None
+
+
+def off_the_screen(number: int) -> bool:
+    """After a clearing out: if that channel's news is what is being watched, on its own channel,
+    look again at what should be on, which is the cards. A special report, teletext or another
+    channel showing this news is left alone."""
+    p = _player()
+    if p is None or p._channel_number != number or not (p._news_playing() or (None,))[0]:
+        return False
+    p.rejoin()
+    return True
+
+
 def start_worker(player: Callable[[], Any], busy_when: Optional[Callable[[], bool]] = None) -> threading.Thread:
     """The newsroom itself: every channel with news on, whoever is being watched first."""
     import channels
+    global _player
+    _player = player
 
     def loop() -> None:
         run, count, last = 0, 0, {}

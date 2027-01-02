@@ -842,6 +842,8 @@ def run_all(player, busy_when: Optional[Callable[[], bool]] = None) -> List[Dict
         on_air = channels.current_number()
         numbers = [on_air] + [c["number"] for c in channels.load()["channels"]
                               if c["number"] != on_air]
+        import internet_tv
+        numbers = [n for n in numbers if not internet_tv.on(n)]     # nobody speaks on those
     except Exception:  # noqa: BLE001 - an unconfigured station has one channel
         return [run_once(player, busy_when)]
     out = []

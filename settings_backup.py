@@ -52,9 +52,9 @@ def _stamp() -> str:
 
 # Never in a backup, never restored from one: the login's password hash,
 # session secret and paired-device tokens belong to this box, as does the key
-# of the second script server. A backup is a
+# of the second script server and the YouTube login for downloads. A backup is a
 # file people copy around, and restoring one must not change who can log in.
-_PRIVATE_FILES = ("auth.json", "script_writers.json")
+_PRIVATE_FILES = ("auth.json", "script_writers.json", "youtube_login.json")
 
 
 def _settings_files(with_metadata: bool = False) -> List[Path]:
